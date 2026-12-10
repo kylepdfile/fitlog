@@ -4,7 +4,7 @@ import { Linking, Platform, View } from 'react-native';
 
 import { DayChip, TimeButton, Toggle } from '@/components/ReminderControls';
 import { Button, Card, CardTitle, Field, Grow, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
-import { askNotificationPermission, sendTestReminder } from '@/reminders/schedule';
+import { askNotificationPermission, askOnTimePermission, sendTestReminder } from '@/reminders/schedule';
 import { anyReminderOn, COACHES, editReminders, MEALS, useReminders, type Coach, type Reminders } from '@/reminders/useReminders';
 import { colors, space } from '@/theme';
 
@@ -39,6 +39,17 @@ export default function RemindersScreen() {
           </Txt>
           <Row>
             <Button small icon="settings" title={t('reminders.openSettings')} onPress={() => void Linking.openSettings()} />
+          </Row>
+        </Card>
+      )}
+
+      {phone && !r.blocked && !r.onTime && anyReminderOn(r) && (
+        <Card>
+          <Txt small style={{ marginBottom: space.md }}>
+            {t('reminders.late')}
+          </Txt>
+          <Row>
+            <Button small icon="timer" title={t('reminders.allowOnTime')} onPress={() => void askOnTimePermission()} />
           </Row>
         </Card>
       )}

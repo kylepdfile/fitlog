@@ -22,6 +22,8 @@ export type Reminders = {
   steps: { on: boolean; at: number };
   /** True when the phone isn't allowing FitLog to show notifications. */
   blocked: boolean;
+  /** Android: false when reminders may arrive late (the "Alarms & reminders" permission is off). */
+  onTime: boolean;
 };
 
 export const defaultReminders = (): Reminders => ({
@@ -35,6 +37,7 @@ export const defaultReminders = (): Reminders => ({
   workout: { on: false, days: [1, 3, 5], at: 17 * 60 + 30 },
   steps: { on: false, at: 19 * 60 },
   blocked: false,
+  onTime: true,
 });
 
 export const useReminders = create<Reminders>()(

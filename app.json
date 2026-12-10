@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitLog",
     "slug": "fitlog",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlog",
@@ -11,7 +11,7 @@
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.kylepdfile.fitlog",
       "supportsTablet": true,
-      "buildNumber": "4"
+      "buildNumber": "5"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +22,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kylepdfile.fitlog",
-      "versionCode": 4,
+      "versionCode": 5,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -30,7 +30,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "permissions": [
-        "android.permission.health.READ_STEPS"
+        "android.permission.health.READ_STEPS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
     "web": {
@@ -70,6 +71,7 @@
       "./plugins/withReleaseSigning",
       "./plugins/withWindowsCmake",
       "./plugins/withLowMemoryBuild",
+      "./plugins/withAccentColor",
       "react-native-health-connect",
       [
         "expo-build-properties",
@@ -79,7 +81,27 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker",
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": { "light": "#ff7a3d" },
+              "windowBackground": { "light": "#1a1c22" },
+              "textColorPrimary": { "light": "#efefef" },
+              "textColorSecondary": { "light": "#9c9ea6" }
+            },
+            "timePicker": {
+              "background": { "light": "#1a1c22" },
+              "headerBackground": { "light": "#23262e" },
+              "numbersBackgroundColor": { "light": "#23262e" },
+              "numbersSelectorColor": { "light": "#ff7a3d" },
+              "numbersTextColor": { "light": "#efefef" },
+              "numbersInnerTextColor": { "light": "#9c9ea6" }
+            }
+          }
+        }
+      ],
       [
         "expo-notifications",
         {

@@ -264,6 +264,8 @@ const en = {
     phoneOnly: 'Reminders work in the FitLog phone app.',
     blocked: 'Your phone is blocking FitLog’s notifications, so reminders can’t show up.',
     openSettings: 'Allow in phone settings',
+    late: '⏰ Your phone may send reminders up to half an hour late. Turn on “Alarms & reminders” for FitLog so they arrive right on time.',
+    allowOnTime: 'Make them on time',
     coachTitle: 'Your coach',
     coachHint: 'Pick how your reminders talk to you. The messages change every day.',
     coaches: { friendly: '😊 Friendly', tough: '💪 Tough', silly: '🤪 Silly' },

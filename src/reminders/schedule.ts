@@ -62,15 +62,39 @@ export function syncReminders(): Promise<void> {
   return running;
 }
 
+/** Android: whether reminders can be delivered at the exact minute ("Alarms & reminders" permission). */
+async function canBeOnTime() {
+  if (Platform.OS !== 'android') return true;
+  try {
+    return (await Notifications.getExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return true;
+  }
+}
+
+/** Opens the phone's "Alarms & reminders" setting so reminders arrive right on time. */
+export async function askOnTimePermission(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.requestExactAlarmPermissionsAsync();
+  } catch {
+    // older phones don't need it
+  }
+  await syncReminders();
+}
+
 async function syncOnce() {
   const r = useReminders.getState();
   let plan = anyReminderOn(r) ? planReminders(r, useApp.getState()).slice(0, MAX) : [];
+  const onTime = await canBeOnTime();
+  if (r.onTime !== onTime) useReminders.setState({ onTime });
   if (plan.length) {
     const ok = (await Notifications.getPermissionsAsync()).granted;
     if (r.blocked === ok) useReminders.setState({ blocked: !ok });
     if (!ok) plan = [];
   }
-  const sig = plan.map(p => `${p.id}@${p.at}:${p.title}`).join('|');
+  // Alarms set before the permission changed must be set again to use it.
+  const sig = `${onTime}|` + plan.map(p => `${p.id}@${p.at}:${p.title}`).join('|');
   if (sig === lastSig) return;
 
   await ensureChannel();
