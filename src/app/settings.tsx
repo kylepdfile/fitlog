@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Platform, Share, View } from 'react-native';
 
+import { StepsSettings } from '@/components/StepsCard';
 import { AccountCard } from '@/components/AccountCard';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
@@ -100,6 +101,8 @@ export default function Settings() {
           <NumSetting k="restSeconds" label={t('settings.restSeconds')} min={10} />
         </Row>
       </Card>
+
+      <StepsSettings />
 
       <Card>
         <CardTitle>{t('settings.training')}</CardTitle>

@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { ToastHost } from '@/components/ui';
 import { applyLanguage } from '@/i18n';
 import { useApp } from '@/store/useApp';
+import { StepsEngine } from '@/health/StepsEngine';
 import { SyncEngine } from '@/sync/SyncEngine';
 import { TimerEngine } from '@/timers/TimerEngine';
 import { colors } from '@/theme';
@@ -41,6 +42,7 @@ export default function RootLayout() {
       </Stack>
       <TimerEngine />
       <SyncEngine />
+      <StepsEngine />
       <ToastHost />
     </ThemeProvider>
   );

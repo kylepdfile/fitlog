@@ -17,6 +17,8 @@ const ICONS = {
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   water: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
   steps: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+  refresh: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
+  heart: { ios: 'heart.text.square', android: 'monitor_heart', web: 'monitor_heart' },
   food: { ios: 'fork.knife', android: 'restaurant', web: 'restaurant' },
   scale: { ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' },
   trophy: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },

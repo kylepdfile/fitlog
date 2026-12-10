@@ -99,6 +99,8 @@ interface Actions {
   // daily logs
   addWater: (ml: number) => void;
   setSteps: (steps: number) => void;
+  /** Saves step totals from the phone (Health Connect). Only days whose count changed are touched. */
+  importSteps: (byDay: Record<string, number>) => void;
   addFood: (food: Omit<FoodItem, 'id' | 'time'>) => void;
   removeFood: (id: string) => void;
   logBodyWeight: (kg: number) => void;
@@ -153,6 +155,16 @@ export const useApp = create<AppState>()(
         const k = dayKey();
         (s.days[k] ??= emptyDay()).steps = Math.max(0, Math.round(steps));
         touch(s, 'day:' + k);
+      }),
+      importSteps: byDay => set(s => {
+        for (const [k, n] of Object.entries(byDay)) {
+          const steps = Math.max(0, Math.round(n));
+          const d = s.days[k];
+          // Don't create empty days or wipe a typed-in number with a 0 from the phone.
+          if (steps === 0 || d?.steps === steps) continue;
+          (s.days[k] ??= emptyDay()).steps = steps;
+          touch(s, 'day:' + k);
+        }
       }),
       addFood: food => set(s => {
         const id = uid();

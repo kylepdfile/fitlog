@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { Big, Button, Card, CardTitle, Divider, Grow, IconButton, Input, Meter, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
+import { StepsCard } from '@/components/StepsCard';
 import { defaultMeal, MEALS } from '@/food/meals';
 import { deviceLocale } from '@/i18n';
 import { useUnits } from '@/lib/names';
@@ -79,37 +80,6 @@ function WaterCard() {
         <Button variant="ghost" icon="remove" title="" label={t('today.removeGlass')} onPress={() => addWater(-glass)} style={{ flex: 1 }} />
         <Button title={t('today.glass', { ml: glass })} onPress={() => addWater(glass)} style={{ flex: 2 }} />
       </Row>
-    </Card>
-  );
-}
-
-function StepsCard() {
-  const { t } = useTranslation();
-  const days = useApp(s => s.days);
-  const goal = useApp(s => s.settings.stepGoal);
-  const setSteps = useApp(s => s.setSteps);
-  const [val, setVal] = useState<number | undefined>(undefined);
-  const steps = dayLog(days).steps;
-  const save = () => {
-    if (val === undefined) return;
-    setSteps(val);
-    setVal(undefined);
-    toast(t('today.stepsSaved'));
-  };
-  return (
-    <Card style={{ flex: 1, minWidth: 260 }}>
-      <CardTitle icon="steps">{t('today.steps')}</CardTitle>
-      <Big value={fmtInt(steps, deviceLocale())} of={t('today.stepsOf', { goal: fmtInt(goal, deviceLocale()) })} />
-      <Meter value={steps} goal={goal} />
-      <Row>
-        <Grow>
-          <NumberInput value={val} onChange={setVal} placeholder={t('today.stepsPlaceholder')} accessibilityLabel={t('today.stepsPlaceholder')} onSubmitEditing={save} returnKeyType="done" />
-        </Grow>
-        <Button small title={t('common.save')} onPress={save} />
-      </Row>
-      <Txt muted small style={{ marginTop: space.sm }}>
-        {t('today.stepsHint')}
-      </Txt>
     </Card>
   );
 }
