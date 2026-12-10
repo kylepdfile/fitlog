@@ -1,0 +1,44 @@
+// The frame around the whole app: loads saved data, sets the language, runs the timers, shows pop-up messages.
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+
+import { ToastHost } from '@/components/ui';
+import { applyLanguage } from '@/i18n';
+import { useApp } from '@/store/useApp';
+import { TimerEngine } from '@/timers/TimerEngine';
+import { colors } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.surface, text: colors.text, border: colors.line, primary: colors.accent },
+};
+
+export default function RootLayout() {
+  const hydrated = useApp(s => s.hydrated);
+  const language = useApp(s => s.settings.language);
+
+  useEffect(() => {
+    if (hydrated) SplashScreen.hideAsync().catch(() => {});
+  }, [hydrated]);
+  useEffect(() => applyLanguage(language), [language]);
+
+  if (!hydrated) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+
+  return (
+    <ThemeProvider value={theme}>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="plan/[id]" />
+      </Stack>
+      <TimerEngine />
+      <ToastHost />
+    </ThemeProvider>
+  );
+}

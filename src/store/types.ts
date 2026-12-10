@@ -1,0 +1,115 @@
+// The shape of everything FitLog saves.
+// Weights are always stored in kg and distances in km; they are converted for display.
+
+export type MuscleGroup = 'chest' | 'back' | 'shoulders' | 'legs' | 'arms' | 'core' | 'cardio' | 'fullBody' | 'other';
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'kettlebell' | 'band' | 'cardioMachine' | 'none';
+
+/** How sets of this exercise are recorded. */
+export type ExerciseKind =
+  | 'weight' // weight × reps (bench press)
+  | 'bodyweight' // reps, optional extra weight (pull-up)
+  | 'time' // seconds (plank)
+  | 'cardio'; // distance + minutes (running)
+
+export interface Exercise {
+  id: string;
+  name: string; // English name; translated through i18n key `ex.<id>` when available
+  group: MuscleGroup;
+  equipment: Equipment;
+  kind: ExerciseKind;
+  custom?: boolean;
+}
+
+export interface WorkoutSet {
+  weight?: number; // kg
+  reps?: number;
+  seconds?: number;
+  distance?: number; // km
+  done: boolean;
+}
+
+export interface WorkoutEntry {
+  id: string;
+  exerciseId: string;
+  sets: WorkoutSet[];
+}
+
+export interface Workout {
+  id: string;
+  name: string;
+  start: number; // ms
+  end?: number; // ms, set when finished
+  planId?: string;
+  dayId?: string;
+  entries: WorkoutEntry[];
+  updatedAt: number;
+}
+
+export interface PlanItem {
+  exerciseId: string;
+  sets: number;
+  reps: number; // reps, or seconds for `time` exercises, or minutes for `cardio`
+}
+
+export interface PlanDay {
+  id: string;
+  name: string;
+  items: PlanItem[];
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  description?: string;
+  days: PlanDay[];
+  updatedAt: number;
+}
+
+export interface FoodItem {
+  id: string;
+  name: string;
+  kcal: number;
+  protein?: number; // grams
+  meal: Meal;
+  time: number;
+}
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export interface DayLog {
+  waterMl: number;
+  steps: number;
+  food: FoodItem[];
+}
+
+export interface BodyWeightEntry {
+  date: string; // YYYY-MM-DD
+  kg: number;
+}
+
+export type WeightUnit = 'kg' | 'lb';
+export type DistanceUnit = 'km' | 'mi';
+
+export interface Settings {
+  language: string; // 'auto' or a language code like 'en'
+  weightUnit: WeightUnit;
+  distanceUnit: DistanceUnit;
+  waterGoalMl: number;
+  glassMl: number;
+  stepGoal: number;
+  calorieGoal: number;
+  proteinGoal: number;
+  restSeconds: number;
+  interval: { work: number; rest: number; rounds: number };
+}
+
+export interface AppData {
+  version: number;
+  settings: Settings;
+  customExercises: Exercise[];
+  plans: Plan[];
+  currentPlan: { planId: string; dayIndex: number } | null;
+  workouts: Workout[]; // finished workouts, oldest first
+  active: Workout | null; // workout in progress
+  days: Record<string, DayLog>; // 'YYYY-MM-DD' -> log
+  bodyWeight: BodyWeightEntry[]; // sorted by date
+}

@@ -1,0 +1,189 @@
+// SETTINGS: goals, units, language, your own exercises, backup / restore, delete everything.
+import Constants from 'expo-constants';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
+import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Platform, Share, View } from 'react-native';
+
+import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
+import { LANGUAGES } from '@/i18n';
+import { dayKey } from '@/lib/util';
+import type { DistanceUnit, Settings as S, WeightUnit } from '@/store/types';
+import { useApp } from '@/store/useApp';
+import { useTimers } from '@/timers/useTimers';
+import { colors, space } from '@/theme';
+
+function NumSetting({ k, label, min }: { k: keyof S; label: string; min: number }) {
+  const { t } = useTranslation();
+  const value = useApp(s => s.settings[k]) as number;
+  const setSetting = useApp(s => s.setSetting);
+  return (
+    <Field label={label}>
+      <NumberInput
+        value={value}
+        accessibilityLabel={label}
+        onChange={v => {
+          if (v !== undefined && v >= min) setSetting(k, Math.round(v) as never);
+        }}
+        onBlur={() => toast(t('settings.saved'))}
+      />
+    </Field>
+  );
+}
+
+async function exportBackup() {
+  const data = JSON.stringify(useApp.getState(), (k, v) => (typeof v === 'function' || k === 'hydrated' ? undefined : v), 1);
+  const name = `fitlog-backup-${dayKey()}.json`;
+  if (Platform.OS === 'web') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return;
+  }
+  await Share.share({ title: name, message: data });
+}
+
+async function readPicked(): Promise<string | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
+  if (res.canceled || !res.assets?.length) return null;
+  const asset = res.assets[0];
+  if (Platform.OS === 'web' && asset.file) return asset.file.text();
+  return new File(asset.uri).text();
+}
+
+export default function Settings() {
+  const { t } = useTranslation();
+  const settings = useApp(s => s.settings);
+  const custom = useApp(s => s.customExercises);
+  const setSetting = useApp(s => s.setSetting);
+  const deleteCustom = useApp(s => s.deleteCustomExercise);
+  const importAll = useApp(s => s.importAll);
+  const resetAll = useApp(s => s.resetAll);
+  const stopRest = useTimers(s => s.stopRest);
+
+  const restore = async () => {
+    try {
+      const text = await readPicked();
+      if (text === null) return;
+      const data = JSON.parse(text);
+      if (!(await confirm(t('settings.importConfirm'), t('settings.importBackup'), t('common.cancel')))) return;
+      importAll(data);
+      toast(t('settings.restored'));
+    } catch {
+      toast(t('settings.badBackup'));
+    }
+  };
+
+  return (
+    <Screen title={t('tabs.settings')} back>
+      <Card>
+        <CardTitle>{t('settings.goals')}</CardTitle>
+        <Row wrap gap={space.md}>
+          <NumSetting k="waterGoalMl" label={t('settings.waterGoal')} min={100} />
+          <NumSetting k="glassMl" label={t('settings.glassSize')} min={50} />
+        </Row>
+        <Row wrap gap={space.md}>
+          <NumSetting k="stepGoal" label={t('settings.stepGoal')} min={100} />
+          <NumSetting k="calorieGoal" label={t('settings.calorieGoal')} min={500} />
+        </Row>
+        <Row wrap gap={space.md}>
+          <NumSetting k="proteinGoal" label={t('settings.proteinGoal')} min={10} />
+          <NumSetting k="restSeconds" label={t('settings.restSeconds')} min={10} />
+        </Row>
+      </Card>
+
+      <Card>
+        <CardTitle>{t('settings.training')}</CardTitle>
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.weightUnit')}
+        </Txt>
+        <Segmented<WeightUnit>
+          value={settings.weightUnit}
+          onChange={v => setSetting('weightUnit', v)}
+          options={[
+            { value: 'kg', label: 'kg' },
+            { value: 'lb', label: 'lb' },
+          ]}
+        />
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.distanceUnit')}
+        </Txt>
+        <Segmented<DistanceUnit>
+          value={settings.distanceUnit}
+          onChange={v => setSetting('distanceUnit', v)}
+          options={[
+            { value: 'km', label: 'km' },
+            { value: 'mi', label: 'mi' },
+          ]}
+        />
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.language')}
+        </Txt>
+        <Segmented<string>
+          value={settings.language}
+          onChange={v => setSetting('language', v)}
+          options={[{ value: 'auto', label: t('settings.languageAuto') }, ...LANGUAGES.map(l => ({ value: l.code, label: l.name }))]}
+        />
+      </Card>
+
+      <Card>
+        <CardTitle>{t('settings.myExercises')}</CardTitle>
+        {custom.length === 0 && (
+          <Txt muted small>
+            {t('settings.noCustom')}
+          </Txt>
+        )}
+        {custom.map((e, i) => (
+          <View key={e.id}>
+            {i > 0 && <Divider />}
+            <Row>
+              <Grow>
+                <Txt>{e.name}</Txt>
+              </Grow>
+              <Tag>{t(`groups.${e.group}`)}</Tag>
+              <IconButton
+                icon="delete"
+                size={20}
+                color={colors.text2}
+                label={`${t('common.delete')} ${e.name}`}
+                onPress={() => {
+                  if (!deleteCustom(e.id)) toast(t('settings.exerciseInUse'));
+                }}
+              />
+            </Row>
+          </View>
+        ))}
+      </Card>
+
+      <Card>
+        <CardTitle>{t('settings.backup')}</CardTitle>
+        <Txt muted small style={{ marginBottom: space.md }}>
+          {t('settings.backupHint')}
+        </Txt>
+        <Row>
+          <Button variant="ghost" title={t('settings.exportBackup')} onPress={exportBackup} style={{ flex: 1 }} />
+          <Button variant="ghost" title={t('settings.importBackup')} onPress={restore} style={{ flex: 1 }} />
+        </Row>
+      </Card>
+
+      <Button
+        variant="danger"
+        title={t('settings.reset')}
+        onPress={async () => {
+          if (!(await confirm(t('settings.resetConfirm'), t('common.delete'), t('common.cancel')))) return;
+          stopRest();
+          resetAll();
+          toast(t('settings.resetDone'));
+          router.replace('/');
+        }}
+      />
+      <Txt muted small style={{ textAlign: 'center', marginTop: space.lg }}>
+        {t('settings.version', { v: Constants.expoConfig?.version ?? '' })}
+      </Txt>
+    </Screen>
+  );
+}
