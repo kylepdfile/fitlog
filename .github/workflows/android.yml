@@ -1,0 +1,73 @@
+# Builds the real FitLog Android app on GitHub's computers (free for public repos),
+# so the laptop doesn't have to. Start it from the Actions tab or with:
+#   gh workflow run android.yml
+# The finished app (APK to install, AAB for the Play Store) is attached to the run.
+name: Android build
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check code
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Add the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FITLOG_UPLOAD_KEYSTORE }}
+          KEY_PASSWORD: ${{ secrets.FITLOG_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "No signing key secret; using the debug key."; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          mkdir -p ~/.gradle
+          {
+            echo "FITLOG_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "FITLOG_UPLOAD_KEY_ALIAS=fitlog-upload"
+            echo "FITLOG_UPLOAD_STORE_PASSWORD=$KEY_PASSWORD"
+            echo "FITLOG_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> ~/.gradle/gradle.properties
+
+      - name: Build
+        working-directory: android
+        env:
+          FITLOG_NATIVE_JOBS: 4
+        run: ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fitlog-android
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error

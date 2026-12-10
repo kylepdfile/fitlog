@@ -65,7 +65,8 @@
         }
       ],
       "./plugins/withReleaseSigning",
-      "./plugins/withWindowsCmake"
+      "./plugins/withWindowsCmake",
+      "./plugins/withLowMemoryBuild"
     ],
     "experiments": {
       "typedRoutes": true,
