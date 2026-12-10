@@ -29,6 +29,8 @@ const ICONS = {
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   fire: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
+  barcode: { ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' },
+  torch: { ios: 'flashlight.on.fill', android: 'flashlight_on', web: 'flashlight_on' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

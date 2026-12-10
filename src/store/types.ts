@@ -65,13 +65,29 @@ export interface Plan {
   updatedAt: number;
 }
 
+/** Nutrition per 100 g (or 100 ml for drinks). */
+export interface Per100 {
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
 export interface FoodItem {
   id: string;
   name: string;
   kcal: number;
   protein?: number; // grams
+  carbs?: number; // grams
+  fat?: number; // grams
   meal: Meal;
   time: number;
+  // Set when the food came from the food database or a barcode, so it can be added again with a different amount.
+  amount?: number; // grams or ml eaten
+  unit?: 'g' | 'ml';
+  barcode?: string;
+  brand?: string;
+  per100?: Per100;
 }
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { Big, Button, Card, CardTitle, Divider, Grow, IconButton, Input, Meter, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
+import { defaultMeal, MEALS } from '@/food/meals';
 import { deviceLocale } from '@/i18n';
 import { useUnits } from '@/lib/names';
 import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKg } from '@/lib/util';
@@ -14,12 +15,6 @@ import { dayLog, useApp } from '@/store/useApp';
 import { useNow } from '@/timers/useTimers';
 import { colors, space } from '@/theme';
 
-const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-
-function defaultMeal(): Meal {
-  const h = new Date().getHours();
-  return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
-}
 
 function WorkoutCard() {
   const { t } = useTranslation();
@@ -167,6 +162,11 @@ function FoodCard() {
               <Row key={f.id} style={{ minHeight: 40 }}>
                 <Grow>
                   <Txt numberOfLines={1}>{f.name}</Txt>
+                  {f.amount !== undefined && (
+                    <Txt muted small>
+                      {fmtInt(f.amount, loc)} {f.unit ?? 'g'}
+                    </Txt>
+                  )}
                 </Grow>
                 {f.protein !== undefined && <Txt muted small>{f.protein} g</Txt>}
                 <Txt muted>{fmtInt(f.kcal, loc)} kcal</Txt>
@@ -177,6 +177,17 @@ function FoodCard() {
       ))}
       <Divider />
       <Segmented<Meal> value={meal} onChange={setMeal} options={MEALS.map(m => ({ value: m, label: t(`today.meals.${m}`) }))} />
+      <Row style={{ marginBottom: space.md }}>
+        <Grow>
+          <Button icon="search" title={t('food.searchFood')} onPress={() => router.push({ pathname: '/food/search', params: { meal } })} />
+        </Grow>
+        <Grow>
+          <Button variant="ghost" icon="barcode" title={t('food.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { meal } })} />
+        </Grow>
+      </Row>
+      <Txt muted small bold style={{ marginBottom: space.xs }}>
+        {t('today.orByHand')}
+      </Txt>
       <Input value={name} onChangeText={setName} placeholder={t('today.foodName')} accessibilityLabel={t('today.foodName')} style={{ marginBottom: space.sm }} />
       <Row>
         <Grow>
