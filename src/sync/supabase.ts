@@ -8,6 +8,9 @@ import { AppState, Platform } from 'react-native';
 export const SUPABASE_URL = 'https://qdzxprqrtteavsblihqk.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_wuU8piD0lS64p4_ABlF15w_QE6XWqNO';
 
+/** Turned on once the cloud can send emails (password reset codes). */
+export const EMAIL_READY = false;
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
     storage: AsyncStorage, // keeps you signed in between app starts

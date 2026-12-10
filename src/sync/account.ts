@@ -6,13 +6,15 @@ import { supabase } from './supabase';
 import { hasUnsent, isNetworkError, syncNow, useSync } from './sync';
 
 /** Which message to show for a failed sign-in or sign-up (an i18n key under `account.`). */
-export type AccountError = 'errWrong' | 'errExists' | 'errWeak' | 'errEmail' | 'errTooMany' | 'errOffline' | 'errOther';
+export type AccountError = 'errWrong' | 'errExists' | 'errWeak' | 'errSamePassword' | 'errCode' | 'errEmail' | 'errTooMany' | 'errOffline' | 'errOther';
 
 function explain(e: AuthError | Error | unknown): AccountError {
   const code = (e as AuthError)?.code ?? '';
   if (code === 'invalid_credentials') return 'errWrong';
   if (code === 'user_already_exists' || code === 'email_exists') return 'errExists';
   if (code === 'weak_password') return 'errWeak';
+  if (code === 'same_password') return 'errSamePassword';
+  if (code === 'otp_expired' || code === 'otp_disabled') return 'errCode';
   if (code === 'email_address_invalid' || code === 'validation_failed') return 'errEmail';
   if (code.startsWith('over_')) return 'errTooMany';
   if (isNetworkError(e) || (e as AuthError)?.status === 0) return 'errOffline';
@@ -37,6 +39,33 @@ export async function signUp(email: string, password: string): Promise<AccountEr
     if (error) return explain(error);
     if (!data.session || !data.user) return 'errOther';
     // The sync engine notices the new account, checks the data on this device belongs to it, and syncs.
+    useSync.setState({ session: data.session });
+    return null;
+  } catch (e) {
+    return explain(e);
+  }
+}
+
+/**
+ * Forgot password, step 1: email a reset code. For privacy the answer is the same
+ * whether or not an account exists for this email.
+ */
+export async function sendResetCode(email: string): Promise<AccountError | null> {
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    return error ? explain(error) : null;
+  } catch (e) {
+    return explain(e);
+  }
+}
+
+/** Forgot password, step 2: check the emailed code, set the new password, and sign in. */
+export async function resetWithCode(email: string, code: string, newPassword: string): Promise<AccountError | null> {
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
+    if (error) return explain(error);
+    const upd = await supabase.auth.updateUser({ password: newPassword });
+    if (upd.error) return explain(upd.error);
     useSync.setState({ session: data.session });
     return null;
   } catch (e) {
