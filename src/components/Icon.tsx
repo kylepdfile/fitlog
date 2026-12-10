@@ -33,6 +33,7 @@ const ICONS = {
   account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   barcode: { ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' },
   torch: { ios: 'flashlight.on.fill', android: 'flashlight_on', web: 'flashlight_on' },
+  bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

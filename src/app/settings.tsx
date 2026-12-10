@@ -1,4 +1,4 @@
-// SETTINGS: account & sync, goals, units, language, your own exercises, backup / restore, delete everything.
+// SETTINGS: account & sync, goals, steps, reminders, units, language, your own exercises, backup / restore, delete everything.
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -8,6 +8,7 @@ import { Platform, Share, View } from 'react-native';
 
 import { StepsSettings } from '@/components/StepsCard';
 import { AccountCard } from '@/components/AccountCard';
+import { RemindersSettings } from '@/components/ReminderControls';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
 import { dayKey } from '@/lib/util';
@@ -103,6 +104,8 @@ export default function Settings() {
       </Card>
 
       <StepsSettings />
+
+      <RemindersSettings />
 
       <Card>
         <CardTitle>{t('settings.training')}</CardTitle>
