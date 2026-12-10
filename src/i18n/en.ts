@@ -244,7 +244,7 @@ const en = {
     minAgo_other: '{{count}} min ago',
     hoursAgo_one: '{{count}} hour ago',
     hoursAgo_other: '{{count}} hours ago',
-    noData: 'No steps found yet. Make sure an app that counts steps (like Mi Fitness, Google Fit or Samsung Health) is allowed to share them with Health Connect.',
+    noData: 'No steps found yet. If you just turned this on, carry your phone for a while and check again: your phone saves steps every few minutes. Still nothing? Make sure your phone (or an app like Mi Fitness, Google Fit or Samsung Health) is allowed to share steps with Health Connect.',
     openHealthConnect: 'Open Health Connect',
     lostPermission: 'FitLog can’t read your steps any more. The permission was turned off in Health Connect.',
     allowAgain: 'Allow again',

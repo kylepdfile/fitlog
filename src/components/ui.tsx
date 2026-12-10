@@ -231,7 +231,12 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           accessibilityState={{ selected: o.value === value }}
           onPress={() => onChange(o.value)}
           style={[styles.segBtn, o.value === value && styles.segOn]}>
-          <Text style={[styles.segText, o.value === value && { color: colors.text, fontWeight: '700' }]} numberOfLines={1}>
+          <Text
+            style={[styles.segText, o.value === value && { color: colors.text, fontWeight: '700' }]}
+            numberOfLines={1}
+            // Shrink long labels (e.g. "Breakfast" with large phone text) instead of cutting them off.
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}>
             {o.label}
           </Text>
         </Pressable>
@@ -332,7 +337,7 @@ export const styles = StyleSheet.create({
   input: { minHeight: 46, paddingHorizontal: space.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, color: colors.text, fontSize: font.body },
   fieldLabel: { color: colors.text2, fontSize: font.small, marginBottom: space.xs },
   seg: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.md, padding: 4, marginBottom: space.md },
-  segBtn: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  segBtn: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },
   segOn: { backgroundColor: colors.surface },
   segText: { color: colors.text2, fontSize: font.body },
   tag: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.surface2 },
