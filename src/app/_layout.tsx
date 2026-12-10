@@ -1,4 +1,4 @@
-// The frame around the whole app: loads saved data, sets the language, runs the timers, shows pop-up messages.
+// The frame around the whole app: loads saved data, sets the language, runs the timers and cloud sync, shows pop-up messages.
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { ToastHost } from '@/components/ui';
 import { applyLanguage } from '@/i18n';
 import { useApp } from '@/store/useApp';
+import { SyncEngine } from '@/sync/SyncEngine';
 import { TimerEngine } from '@/timers/TimerEngine';
 import { colors } from '@/theme';
 
@@ -35,9 +36,11 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="account" />
         <Stack.Screen name="plan/[id]" />
       </Stack>
       <TimerEngine />
+      <SyncEngine />
       <ToastHost />
     </ThemeProvider>
   );

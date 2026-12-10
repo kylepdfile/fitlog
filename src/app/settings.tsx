@@ -1,4 +1,4 @@
-// SETTINGS: goals, units, language, your own exercises, backup / restore, delete everything.
+// SETTINGS: account & sync, goals, units, language, your own exercises, backup / restore, delete everything.
 import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -6,11 +6,13 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Platform, Share, View } from 'react-native';
 
+import { AccountCard } from '@/components/AccountCard';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
 import { dayKey } from '@/lib/util';
 import type { DistanceUnit, Settings as S, WeightUnit } from '@/store/types';
 import { useApp } from '@/store/useApp';
+import { useSync } from '@/sync/sync';
 import { useTimers } from '@/timers/useTimers';
 import { colors, space } from '@/theme';
 
@@ -33,7 +35,7 @@ function NumSetting({ k, label, min }: { k: keyof S; label: string; min: number 
 }
 
 async function exportBackup() {
-  const data = JSON.stringify(useApp.getState(), (k, v) => (typeof v === 'function' || k === 'hydrated' ? undefined : v), 1);
+  const data = JSON.stringify(useApp.getState(), (k, v) => (typeof v === 'function' || k === 'hydrated' || k === 'sync' ? undefined : v), 1);
   const name = `fitlog-backup-${dayKey()}.json`;
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
@@ -64,6 +66,7 @@ export default function Settings() {
   const importAll = useApp(s => s.importAll);
   const resetAll = useApp(s => s.resetAll);
   const stopRest = useTimers(s => s.stopRest);
+  const signedIn = useSync(s => !!s.session);
 
   const restore = async () => {
     try {
@@ -80,6 +83,8 @@ export default function Settings() {
 
   return (
     <Screen title={t('tabs.settings')} back>
+      <AccountCard />
+
       <Card>
         <CardTitle>{t('settings.goals')}</CardTitle>
         <Row wrap gap={space.md}>
@@ -174,7 +179,7 @@ export default function Settings() {
         variant="danger"
         title={t('settings.reset')}
         onPress={async () => {
-          if (!(await confirm(t('settings.resetConfirm'), t('common.delete'), t('common.cancel')))) return;
+          if (!(await confirm(t(signedIn ? 'settings.resetConfirmSynced' : 'settings.resetConfirm'), t('common.delete'), t('common.cancel')))) return;
           stopRest();
           resetAll();
           toast(t('settings.resetDone'));

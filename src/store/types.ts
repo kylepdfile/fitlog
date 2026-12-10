@@ -102,14 +102,27 @@ export interface Settings {
   interval: { work: number; rest: number; rounds: number };
 }
 
+export type CurrentPlan = { planId: string; dayIndex: number };
+
+/** Bookkeeping for cloud sync (see src/sync). Keys look like 'workout:abc' or 'settings'. */
+export interface SyncMeta {
+  stamps: Record<string, number>; // key -> time of its latest change (ms); missing = never changed (a default)
+  tombs: Record<string, number>; // key -> time it was deleted
+  dirty: Record<string, 1>; // keys changed on this device that the cloud doesn't have yet
+  cursor: string | null; // server time of the newest cloud change this device has fetched
+  userId: string | null; // the account this data belongs to (null = never signed in)
+  lastSync: number | null; // when a sync last finished without errors
+}
+
 export interface AppData {
   version: number;
   settings: Settings;
   customExercises: Exercise[];
   plans: Plan[];
-  currentPlan: { planId: string; dayIndex: number } | null;
+  currentPlan: CurrentPlan | null;
   workouts: Workout[]; // finished workouts, oldest first
   active: Workout | null; // workout in progress
   days: Record<string, DayLog>; // 'YYYY-MM-DD' -> log
   bodyWeight: BodyWeightEntry[]; // sorted by date
+  sync: SyncMeta;
 }

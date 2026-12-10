@@ -1,5 +1,6 @@
 // FitLog's data store: everything the app saves, plus every action that changes it.
-// Saved on the device with AsyncStorage. Later this same store will sync to the cloud.
+// Saved on the device with AsyncStorage. Every change is also stamped with a time and marked
+// "dirty" so the sync engine (src/sync) can send it to the cloud when the person is signed in.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
@@ -7,10 +8,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
+import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
-import type { AppData, DayLog, Exercise, FoodItem, Plan, Settings, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { AppData, DayLog, Exercise, FoodItem, Plan, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
 
-const DATA_VERSION = 1;
+const DATA_VERSION = 2;
 
 function defaultSettings(): Settings {
   const loc = getLocales()[0];
@@ -29,8 +31,16 @@ function defaultSettings(): Settings {
   };
 }
 
+export const freshSync = (): SyncMeta => ({ stamps: {}, tombs: {}, dirty: {}, cursor: null, userId: null, lastSync: null });
+
+/** Ids for the starter plans are the same on every device, so they don't show up twice after syncing. */
+function starterIds(key: string) {
+  let n = 0;
+  return () => `tpl-${key}${n++ ? '-' + (n - 1) : ''}`;
+}
+
 export function freshData(): AppData {
-  const plans = PLAN_TEMPLATES.slice(0, 2).map(t => planFromTemplate(t, uid));
+  const plans = PLAN_TEMPLATES.slice(0, 2).map(t => ({ ...planFromTemplate(t, starterIds(t.key)), updatedAt: 0 }));
   return {
     version: DATA_VERSION,
     settings: defaultSettings(),
@@ -41,7 +51,42 @@ export function freshData(): AppData {
     active: null,
     days: {},
     bodyWeight: [],
+    sync: freshSync(),
   };
+}
+
+// ---------- Sync bookkeeping (used inside immer `set`) ----------
+/** Remember that `key` changed now, so it gets sent to the cloud. */
+function touch(s: AppData, key: string) {
+  const m = s.sync;
+  // Always move forward in time, even if the clock jumped back.
+  m.stamps[key] = Math.max(Date.now(), (m.stamps[key] ?? 0) + 1, (m.tombs[key] ?? 0) + 1);
+  delete m.tombs[key];
+  m.dirty[key] = 1;
+}
+/** Remember that `key` was deleted, so other devices delete it too. */
+function tomb(s: AppData, key: string) {
+  const m = s.sync;
+  m.tombs[key] = Math.max(Date.now(), (m.stamps[key] ?? 0) + 1, (m.tombs[key] ?? 0) + 1);
+  delete m.stamps[key];
+  m.dirty[key] = 1;
+}
+/** Replace all data with `next` and record the difference as changes (used by restore and delete-all). */
+function replaceData(s: AppData, next: AppData) {
+  const before = new Set(allKeys(s));
+  const after = new Set(allKeys(next));
+  const sync = s.sync;
+  Object.assign(s, next, { sync, active: s.active });
+  for (const k of before) if (!after.has(k)) tomb(s, k);
+  for (const k of after) touch(s, k);
+}
+
+/** A change from the cloud: { key, data, updated_at, deleted }. */
+export interface RemoteRecord {
+  key: string;
+  data: unknown;
+  updated_at: number;
+  deleted: boolean;
 }
 
 const emptyDay = (): DayLog => ({ waterMl: 0, steps: 0, food: [] });
@@ -81,6 +126,11 @@ interface Actions {
   // data
   importAll: (data: unknown) => void;
   resetAll: () => void;
+  // sync (used by src/sync)
+  applyRemote: (rows: RemoteRecord[], takeEqual?: boolean) => void;
+  markSent: (sent: Record<string, number>) => void;
+  setSyncMeta: (patch: Partial<Pick<SyncMeta, 'cursor' | 'userId' | 'lastSync'>>) => void;
+  clearLocal: () => void;
 }
 
 export type AppState = AppData & Actions & { hydrated: boolean };
@@ -91,29 +141,46 @@ export const useApp = create<AppState>()(
       ...freshData(),
       hydrated: false,
 
-      setSetting: (key, value) => set(s => { s.settings[key] = value; }),
+      setSetting: (key, value) => set(s => { s.settings[key] = value; touch(s, 'settings'); }),
 
       addWater: ml => set(s => {
-        const d = (s.days[dayKey()] ??= emptyDay());
+        const k = dayKey();
+        const d = (s.days[k] ??= emptyDay());
         d.waterMl = Math.max(0, d.waterMl + ml);
+        touch(s, 'day:' + k);
       }),
-      setSteps: steps => set(s => { (s.days[dayKey()] ??= emptyDay()).steps = Math.max(0, Math.round(steps)); }),
-      addFood: food => set(s => { (s.days[dayKey()] ??= emptyDay()).food.push({ ...food, id: uid(), time: Date.now() }); }),
+      setSteps: steps => set(s => {
+        const k = dayKey();
+        (s.days[k] ??= emptyDay()).steps = Math.max(0, Math.round(steps));
+        touch(s, 'day:' + k);
+      }),
+      addFood: food => set(s => {
+        const id = uid();
+        (s.days[dayKey()] ??= emptyDay()).food.push({ ...food, id, time: Date.now() });
+        touch(s, 'food:' + id);
+      }),
       removeFood: id => set(s => {
-        const d = s.days[dayKey()];
-        if (d) d.food = d.food.filter(f => f.id !== id);
+        for (const d of Object.values(s.days)) {
+          const i = d.food.findIndex(f => f.id === id);
+          if (i >= 0) { d.food.splice(i, 1); tomb(s, 'food:' + id); }
+        }
       }),
       logBodyWeight: kg => set(s => {
         const k = dayKey();
         s.bodyWeight = s.bodyWeight.filter(b => b.date !== k);
         s.bodyWeight.push({ date: k, kg: Math.round(kg * 100) / 100 });
         s.bodyWeight.sort((a, b) => a.date.localeCompare(b.date));
+        touch(s, 'bw:' + k);
       }),
-      removeBodyWeight: date => set(s => { s.bodyWeight = s.bodyWeight.filter(b => b.date !== date); }),
+      removeBodyWeight: date => set(s => {
+        if (!s.bodyWeight.some(b => b.date === date)) return;
+        s.bodyWeight = s.bodyWeight.filter(b => b.date !== date);
+        tomb(s, 'bw:' + date);
+      }),
 
       addCustomExercise: ex => {
         const id = 'my-' + uid();
-        set(s => { s.customExercises.push({ ...ex, id, custom: true }); });
+        set(s => { s.customExercises.push({ ...ex, id, custom: true }); touch(s, 'ex:' + id); });
         return id;
       },
       deleteCustomExercise: id => {
@@ -123,7 +190,7 @@ export const useApp = create<AppState>()(
           !!s.active?.entries.some(e => e.exerciseId === id) ||
           s.plans.some(p => p.days.some(d => d.items.some(i => i.exerciseId === id)));
         if (used) return false;
-        set(st => { st.customExercises = st.customExercises.filter(e => e.id !== id); });
+        set(st => { st.customExercises = st.customExercises.filter(e => e.id !== id); tomb(st, 'ex:' + id); });
         return true;
       },
 
@@ -162,17 +229,25 @@ export const useApp = create<AppState>()(
           w.entries = w.entries.map(e => ({ ...e, sets: e.sets.filter(x => x.done) })).filter(e => e.sets.length);
           s.workouts.push(w);
           s.active = null;
+          touch(s, 'workout:' + w.id);
           // Move the current plan on to its next day.
           if (w.planId && s.currentPlan?.planId === w.planId) {
             const plan = s.plans.find(p => p.id === w.planId);
             const idx = plan ? plan.days.findIndex(d => d.id === w.dayId) : -1;
-            if (plan && idx >= 0) s.currentPlan.dayIndex = (idx + 1) % plan.days.length;
+            if (plan && idx >= 0) {
+              s.currentPlan.dayIndex = (idx + 1) % plan.days.length;
+              touch(s, 'currentPlan');
+            }
           }
         });
         return { sets, newBests };
       },
       cancelWorkout: () => set(s => { s.active = null; }),
-      deleteWorkout: id => set(s => { s.workouts = s.workouts.filter(w => w.id !== id); }),
+      deleteWorkout: id => set(s => {
+        if (!s.workouts.some(w => w.id === id)) return;
+        s.workouts = s.workouts.filter(w => w.id !== id);
+        tomb(s, 'workout:' + id);
+      }),
 
       addPlanFromTemplate: key => {
         const t = PLAN_TEMPLATES.find(x => x.key === key);
@@ -180,7 +255,11 @@ export const useApp = create<AppState>()(
         const plan = planFromTemplate(t, uid);
         set(s => {
           s.plans.push(plan);
-          if (!s.currentPlan) s.currentPlan = { planId: plan.id, dayIndex: 0 };
+          touch(s, 'plan:' + plan.id);
+          if (!s.currentPlan) {
+            s.currentPlan = { planId: plan.id, dayIndex: 0 };
+            touch(s, 'currentPlan');
+          }
         });
         return plan.id;
       },
@@ -188,7 +267,11 @@ export const useApp = create<AppState>()(
         const plan: Plan = { id: uid(), name, days: [{ id: uid(), name: dayName, items: [] }], updatedAt: Date.now() };
         set(s => {
           s.plans.push(plan);
-          if (!s.currentPlan) s.currentPlan = { planId: plan.id, dayIndex: 0 };
+          touch(s, 'plan:' + plan.id);
+          if (!s.currentPlan) {
+            s.currentPlan = { planId: plan.id, dayIndex: 0 };
+            touch(s, 'currentPlan');
+          }
         });
         return plan.id;
       },
@@ -197,21 +280,61 @@ export const useApp = create<AppState>()(
         if (!p) return;
         fn(p);
         p.updatedAt = Date.now();
-        if (s.currentPlan?.planId === id && s.currentPlan.dayIndex >= p.days.length) s.currentPlan.dayIndex = 0;
+        touch(s, 'plan:' + id);
+        if (s.currentPlan?.planId === id && s.currentPlan.dayIndex >= p.days.length) {
+          s.currentPlan.dayIndex = 0;
+          touch(s, 'currentPlan');
+        }
       }),
       deletePlan: id => set(s => {
+        if (!s.plans.some(p => p.id === id)) return;
         s.plans = s.plans.filter(p => p.id !== id);
-        if (s.currentPlan?.planId === id) s.currentPlan = s.plans[0] ? { planId: s.plans[0].id, dayIndex: 0 } : null;
+        tomb(s, 'plan:' + id);
+        if (s.currentPlan?.planId === id) {
+          s.currentPlan = s.plans[0] ? { planId: s.plans[0].id, dayIndex: 0 } : null;
+          touch(s, 'currentPlan');
+        }
       }),
-      setCurrentPlan: (planId, dayIndex = 0) => set(s => { s.currentPlan = { planId, dayIndex }; }),
+      setCurrentPlan: (planId, dayIndex = 0) => set(s => { s.currentPlan = { planId, dayIndex }; touch(s, 'currentPlan'); }),
 
       importAll: data => {
         const d = data as Partial<AppData>;
         if (!d || typeof d !== 'object' || !Array.isArray(d.workouts) || !Array.isArray(d.plans)) throw new Error('not a backup');
         const base = freshData();
-        set(() => ({ ...base, ...d, settings: { ...base.settings, ...(d.settings ?? {}) }, version: DATA_VERSION }));
+        const next: AppData = { ...base, ...d, settings: { ...base.settings, ...(d.settings ?? {}) }, version: DATA_VERSION, sync: base.sync };
+        set(s => replaceData(s, next));
       },
-      resetAll: () => set(() => ({ ...freshData() })),
+      resetAll: () => set(s => replaceData(s, freshData())),
+
+      applyRemote: (rows, takeEqual = false) => set(s => {
+        const m = s.sync;
+        for (const r of rows) {
+          const mine = Math.max(m.stamps[r.key] ?? 0, m.tombs[r.key] ?? 0);
+          // The newest change wins. On a tie, keep what's here unless told otherwise.
+          if (r.updated_at < mine || (r.updated_at === mine && !takeEqual)) continue;
+          try {
+            applyKey(s, r.key, r.deleted ? undefined : r.data);
+          } catch {
+            continue; // a broken record must never break the app
+          }
+          if (r.deleted) { m.tombs[r.key] = r.updated_at; delete m.stamps[r.key]; }
+          else { m.stamps[r.key] = r.updated_at; delete m.tombs[r.key]; }
+          delete m.dirty[r.key];
+        }
+        // If the current plan's plan was deleted elsewhere, fall back to another one (on this device only).
+        if (s.currentPlan && !s.plans.some(p => p.id === s.currentPlan!.planId)) {
+          s.currentPlan = s.plans[0] ? { planId: s.plans[0].id, dayIndex: 0 } : null;
+        }
+      }),
+      markSent: sent => set(s => {
+        const m = s.sync;
+        for (const [k, at] of Object.entries(sent)) {
+          // Only clear it if it hasn't changed again while it was being sent.
+          if (Math.max(m.stamps[k] ?? 0, m.tombs[k] ?? 0) === at) delete m.dirty[k];
+        }
+      }),
+      setSyncMeta: patch => set(s => { Object.assign(s.sync, patch); }),
+      clearLocal: () => set(() => ({ ...freshData() })),
     })),
     {
       name: 'fitlog-data',
@@ -224,9 +347,27 @@ export const useApp = create<AppState>()(
         for (const k of Object.keys(data) as (keyof AppState)[]) if (typeof data[k] === 'function') delete data[k];
         return data as AppData;
       },
+      // Data saved by an older version of the app: mark everything as changed so it all gets synced.
+      migrate: (saved, version) => {
+        const s = (saved ?? {}) as AppData;
+        if (version < 2) {
+          s.sync = freshSync();
+          const now = Date.now();
+          for (const k of allKeys({ ...freshData(), ...s })) {
+            s.sync.stamps[k] = now;
+            s.sync.dirty[k] = 1;
+          }
+        }
+        return s;
+      },
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<AppData>;
-        return { ...current, ...s, settings: { ...current.settings, ...(s.settings ?? {}) } };
+        return {
+          ...current,
+          ...s,
+          settings: { ...current.settings, ...(s.settings ?? {}) },
+          sync: { ...current.sync, ...(s.sync ?? {}) },
+        };
       },
       onRehydrateStorage: () => () => useApp.setState({ hydrated: true }),
     },

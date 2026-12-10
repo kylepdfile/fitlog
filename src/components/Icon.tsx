@@ -28,6 +28,7 @@ const ICONS = {
   stop: { ios: 'stop.fill', android: 'stop', web: 'stop' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   fire: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
+  account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
 } as const;
 
 export type IconName = keyof typeof ICONS;
