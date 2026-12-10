@@ -9,7 +9,8 @@ import { Big, Button, Card, CardTitle, Field, NumberInput, Row, Screen, Segmente
 import { defaultMeal, findFood, isMeal, MEALS } from '@/food/meals';
 import { cachedProduct, forAmount, productByBarcode, rememberProduct, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
-import { fmtInt } from '@/lib/util';
+import { useEnergy } from '@/lib/names';
+import { fmtInt, kcalTo } from '@/lib/util';
 import type { Meal, Per100 } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, space } from '@/theme';
@@ -31,6 +32,9 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
   const addFood = useApp(s => s.addFood);
   const [amount, setAmount] = useState<number | undefined>(startAmount ?? product.servingG ?? 100);
   const [per100, setPer100] = useState<Per100>(product.per100);
+  const energy = useEnergy();
+  // The energy box shows exactly what was typed (in kJ or kcal); per100 keeps it in kcal.
+  const [energyIn, setEnergyIn] = useState(product.per100.kcal === undefined ? undefined : Math.round(kcalTo(product.per100.kcal, energy.unit)));
   const [meal, setMeal] = useState<Meal>(startMeal);
   const loc = deviceLocale();
   const unit = product.unit;
@@ -40,7 +44,7 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
 
   const add = () => {
     if (!amount) return toast(t('food.typeAmount'));
-    if (per100.kcal === undefined) return toast(t('food.typeKcal', { unit }));
+    if (per100.kcal === undefined) return toast(t('food.typeKcal', { unit, energy: energy.unit }));
     addFood({
       name: product.name,
       brand: product.brand,
@@ -85,7 +89,7 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
         <Txt muted small>
           {t('food.total')}
         </Txt>
-        <Big value={per100.kcal === undefined ? '–' : fmtInt(total.kcal, loc)} of="kcal" />
+        <Big value={per100.kcal === undefined ? '–' : fmtInt(energy.show(total.kcal), loc)} of={energy.unit} />
         <Txt muted>{t('food.macros', { p: total.protein ?? '–', c: total.carbs ?? '–', f: total.fat ?? '–' })}</Txt>
       </Card>
 
@@ -101,8 +105,16 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
           <Tag accent>{t('food.noCalories')}</Tag>
         )}
         <Row wrap gap={space.md}>
-          <Field label={t('food.kcal')}>
-            <NumberInput decimal value={per100.kcal} onChange={setP('kcal')} accessibilityLabel={t('food.kcal')} />
+          <Field label={t('food.energy', { unit: energy.unit })}>
+            <NumberInput
+              decimal
+              value={energyIn}
+              onChange={v => {
+                setEnergyIn(v);
+                setPer100(p => ({ ...p, kcal: v === undefined ? undefined : energy.fromInput(v) }));
+              }}
+              accessibilityLabel={t('food.energy', { unit: energy.unit })}
+            />
           </Field>
           <Field label={t('food.protein')}>
             <NumberInput decimal value={per100.protein} onChange={setP('protein')} accessibilityLabel={t('food.protein')} />

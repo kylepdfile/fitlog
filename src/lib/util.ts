@@ -1,5 +1,5 @@
 // Small helpers used all over the app: ids, dates, numbers and unit conversion.
-import type { DistanceUnit, WeightUnit } from '@/store/types';
+import type { DistanceUnit, EnergyUnit, WeightUnit } from '@/store/types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -56,6 +56,9 @@ export const kgTo = (kg: number, u: WeightUnit) => round1(u === 'lb' ? kg * LB_P
 export const toKg = (v: number, u: WeightUnit) => (u === 'lb' ? v / LB_PER_KG : v);
 export const kmTo = (km: number, u: DistanceUnit) => Math.round((u === 'mi' ? km * MI_PER_KM : km) * 100) / 100;
 export const toKm = (v: number, u: DistanceUnit) => (u === 'mi' ? v / MI_PER_KM : v);
+export const KJ_PER_KCAL = 4.184;
+export const kcalTo = (kcal: number, u: EnergyUnit) => (u === 'kJ' ? kcal * KJ_PER_KCAL : kcal);
+export const toKcal = (v: number, u: EnergyUnit) => (u === 'kJ' ? v / KJ_PER_KCAL : v);
 
 /** Estimated one-rep max (Epley), used to compare sets with different reps. */
 export const e1rm = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + reps / 30));

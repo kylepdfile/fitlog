@@ -1,4 +1,4 @@
-// TODAY: workout card, water, steps, food and body weight.
+// TODAY: streak & badges, workout card, water, steps, food and body weight.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +6,10 @@ import { View } from 'react-native';
 
 import { Big, Button, Card, CardTitle, Divider, Grow, IconButton, Input, Meter, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
 import { StepsCard } from '@/components/StepsCard';
+import { StreakCard } from '@/components/StreakCard';
 import { defaultMeal, MEALS } from '@/food/meals';
 import { deviceLocale } from '@/i18n';
-import { useUnits } from '@/lib/names';
+import { useEnergy, useUnits } from '@/lib/names';
 import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKg } from '@/lib/util';
 import { useStartWorkout } from '@/lib/workouts';
 import type { Meal } from '@/store/types';
@@ -95,14 +96,15 @@ function FoodCard() {
   const [kcal, setKcal] = useState<number | undefined>();
   const [protein, setProtein] = useState<number | undefined>();
   const [meal, setMeal] = useState<Meal>(defaultMeal);
+  const energy = useEnergy();
   const food = dayLog(days).food;
   const total = food.reduce((a, f) => a + f.kcal, 0);
   const totalProtein = food.reduce((a, f) => a + (f.protein ?? 0), 0);
   const loc = deviceLocale();
 
   const add = () => {
-    if (kcal === undefined) return toast(t('today.typeCalories'));
-    addFood({ name: name.trim() || t(`today.meals.${meal}`), kcal: Math.round(kcal), protein: protein === undefined ? undefined : Math.round(protein), meal });
+    if (kcal === undefined) return toast(t('today.typeCalories', { unit: energy.unit }));
+    addFood({ name: name.trim() || t(`today.meals.${meal}`), kcal: Math.round(energy.fromInput(kcal)), protein: protein === undefined ? undefined : Math.round(protein), meal });
     setName('');
     setKcal(undefined);
     setProtein(undefined);
@@ -110,12 +112,14 @@ function FoodCard() {
 
   return (
     <Card>
-      <CardTitle icon="food">{t('today.food')}</CardTitle>
-      <Big value={fmtInt(total, loc)} of={t('today.caloriesOf', { goal: fmtInt(goal, loc) })} />
+      <CardTitle icon="food">{t(energy.unit === 'kJ' ? 'today.foodKj' : 'today.food')}</CardTitle>
+      <Big value={fmtInt(energy.show(total), loc)} of={t('today.caloriesOf', { goal: fmtInt(energy.show(goal), loc), unit: energy.unit })} />
       <Meter value={total} goal={goal} />
       <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }} wrap>
         <Txt muted small>
-          {total <= goal ? t('today.left', { n: fmtInt(goal - total, loc) }) : t('today.over', { n: fmtInt(total - goal, loc) })}
+          {total <= goal
+            ? t('today.left', { n: fmtInt(energy.show(goal - total), loc), unit: energy.unit })
+            : t('today.over', { n: fmtInt(energy.show(total - goal), loc), unit: energy.unit })}
         </Txt>
         <Txt muted small>
           {t('today.protein', { n: fmtInt(totalProtein, loc), goal: proteinGoal })}
@@ -139,7 +143,7 @@ function FoodCard() {
                   )}
                 </Grow>
                 {f.protein !== undefined && <Txt muted small>{f.protein} g</Txt>}
-                <Txt muted>{fmtInt(f.kcal, loc)} kcal</Txt>
+                <Txt muted>{energy.fmt(f.kcal)}</Txt>
                 <IconButton icon="close" size={18} color={colors.text2} label={`${t('common.delete')} ${f.name}`} onPress={() => removeFood(f.id)} />
               </Row>
             ))}
@@ -161,7 +165,7 @@ function FoodCard() {
       <Input value={name} onChangeText={setName} placeholder={t('today.foodName')} accessibilityLabel={t('today.foodName')} style={{ marginBottom: space.sm }} />
       <Row>
         <Grow>
-          <NumberInput value={kcal} onChange={setKcal} placeholder={t('today.foodKcal')} accessibilityLabel={t('today.foodKcal')} />
+          <NumberInput value={kcal} onChange={setKcal} placeholder={energy.unit} accessibilityLabel={energy.unit} />
         </Grow>
         <Grow>
           <NumberInput value={protein} onChange={setProtein} placeholder={t('today.foodProtein')} accessibilityLabel={t('today.foodProtein')} />
@@ -210,6 +214,7 @@ export default function Today() {
       <Txt muted style={{ marginBottom: space.md, marginLeft: space.xs }}>
         {date}
       </Txt>
+      <StreakCard />
       <WorkoutCard />
       <Row gap={space.md} wrap style={{ alignItems: 'stretch' }}>
         <WaterCard />

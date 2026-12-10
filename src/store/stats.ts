@@ -1,6 +1,6 @@
 // Numbers worked out from your history: personal bests, weekly totals, streaks.
-import { e1rm, weekStart } from '@/lib/util';
-import type { Exercise, ExerciseKind, Workout, WorkoutSet } from './types';
+import { dayKey, e1rm, keyToMs, weekStart } from '@/lib/util';
+import type { DayLog, Exercise, ExerciseKind, Workout, WorkoutSet } from './types';
 
 export interface Best {
   score: number; // what "better" means for this kind of exercise
@@ -69,3 +69,76 @@ export function weekStreak(workouts: Workout[]) {
 }
 
 export const exerciseLabelKind = (ex: Exercise) => ex.kind;
+
+// ---------- Day streaks ----------
+const DAY = 86400000;
+
+/**
+ * Days on which you "showed up": trained, logged food, reached your water goal or reached your step goal.
+ * Uses the goals as they are now.
+ */
+export function activeDays(workouts: Workout[], days: Record<string, DayLog>, goals: { waterGoalMl: number; stepGoal: number }) {
+  const set = new Set<string>();
+  for (const w of workouts) set.add(dayKey(w.start));
+  for (const [k, d] of Object.entries(days)) {
+    if (d.food.length || d.waterMl >= goals.waterGoalMl || d.steps >= goals.stepGoal) set.add(k);
+  }
+  return set;
+}
+
+/** Days in a row you showed up, ending today (or yesterday, because today isn't over yet). */
+export function dayStreak(active: Set<string>, now = Date.now()) {
+  const today = dayKey(now);
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0); // midday, so daylight-saving changes never skip a day
+  if (!active.has(today)) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (active.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return { days: n, todayDone: active.has(today) };
+}
+
+/** The longest run of days in a row, ever. */
+export function longestDayStreak(active: Set<string>) {
+  let best = 0;
+  let run = 0;
+  let prev: number | null = null;
+  for (const k of [...active].sort()) {
+    const ms = keyToMs(k);
+    run = prev !== null && Math.round((ms - prev) / DAY) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = ms;
+  }
+  return best;
+}
+
+/** The longest run of weeks in a row with at least one workout, ever. */
+export function longestWeekStreak(workouts: Workout[]) {
+  const weeks = [...new Set(workouts.map(w => weekStart(w.end ?? w.start)))].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < weeks.length; i++) {
+    run = i > 0 && Math.round((weeks[i] - weeks[i - 1]) / DAY) === 7 ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** How many times (counting every workout in order) you beat an earlier best. */
+export function countAllBests(workouts: Workout[], kindOf: (id: string) => ExerciseKind) {
+  const best = new Map<string, number>();
+  let n = 0;
+  for (const w of [...workouts].sort((a, b) => a.start - b.start)) {
+    for (const e of w.entries) {
+      const kind = kindOf(e.exerciseId);
+      const top = Math.max(0, ...e.sets.map(s => setScore(kind, s)));
+      if (!top) continue;
+      const prev = best.get(e.exerciseId);
+      if (prev !== undefined && top > prev) n++;
+      if (prev === undefined || top > prev) best.set(e.exerciseId, top);
+    }
+  }
+  return n;
+}

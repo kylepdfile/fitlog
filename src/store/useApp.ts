@@ -21,6 +21,8 @@ function defaultSettings(): Settings {
     language: 'auto',
     weightUnit: us ? 'lb' : 'kg',
     distanceUnit: us || loc?.measurementSystem === 'uk' ? 'mi' : 'km',
+    // Food labels in South Africa, Australia and New Zealand show kilojoules.
+    energyUnit: ['ZA', 'AU', 'NZ'].includes(loc?.regionCode ?? '') ? 'kJ' : 'kcal',
     waterGoalMl: 2000,
     glassMl: 250,
     stepGoal: 10000,

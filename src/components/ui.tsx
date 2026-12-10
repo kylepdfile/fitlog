@@ -184,10 +184,13 @@ export function NumberInput({
   onChange,
   decimal,
   style,
+  onBlur,
   ...rest
 }: Omit<TextInputProps, 'value' | 'onChange' | 'onChangeText'> & { value: number | undefined; onChange: (v: number | undefined) => void; decimal?: boolean; style?: StyleProp<TextStyle> }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
   // When the saved value changes from outside (not by typing here), show the new value.
+  // `shown` only follows the saved value, so a number that isn't accepted (e.g. the "8" while
+  // typing "8000" into a goal with a minimum) doesn't make the box jump back mid-typing.
   const [shown, setShown] = useState(value);
   if (value !== shown) {
     setShown(value);
@@ -196,6 +199,11 @@ export function NumberInput({
   return (
     <Input
       {...rest}
+      onBlur={e => {
+        // Leaving the box with a number that wasn't accepted: show the saved one again.
+        if (parse(text) !== value) setText(value === undefined ? '' : String(value));
+        onBlur?.(e);
+      }}
       value={text}
       keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
       inputMode={decimal ? 'decimal' : 'numeric'}
@@ -203,9 +211,7 @@ export function NumberInput({
         // Many phone keyboards show "-" and "." even on number pads: keep only what makes sense.
         const t = decimal ? cleanDecimal(raw) : raw.replace(/[^0-9]/g, '');
         setText(t);
-        const v = parse(t);
-        setShown(v);
-        onChange(v);
+        onChange(parse(t));
       }}
       style={style}
     />

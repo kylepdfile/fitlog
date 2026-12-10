@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { deviceLocale } from '@/i18n';
 import type { Exercise, WorkoutSet } from '@/store/types';
 import { useApp } from '@/store/useApp';
-import { kgTo, kmTo } from './util';
+import { fmtInt, kcalTo, kgTo, kmTo, toKcal } from './util';
 
 /** Returns a function giving an exercise's name in the current language. */
 export function useExName() {
@@ -26,6 +26,18 @@ export function useUnits() {
   const w = useCallback((kg: number) => `${kgTo(kg, weightUnit)} ${weightUnit}`, [weightUnit]);
   const d = useCallback((km: number) => `${kmTo(km, distanceUnit)} ${distanceUnit}`, [distanceUnit]);
   return { weightUnit, distanceUnit, w, d };
+}
+
+/** Food energy in the user's chosen unit (kcal or kJ). Values are stored in kcal. */
+export function useEnergy() {
+  const unit = useApp(s => s.settings.energyUnit) ?? 'kcal';
+  /** A stored kcal value as a whole number in the chosen unit. */
+  const show = useCallback((kcal: number) => Math.round(kcalTo(kcal, unit)), [unit]);
+  /** e.g. "1 250 kJ" */
+  const fmt = useCallback((kcal: number) => `${fmtInt(kcalTo(kcal, unit), deviceLocale())} ${unit}`, [unit]);
+  /** A typed number in the chosen unit, back to kcal for saving. */
+  const fromInput = useCallback((v: number) => toKcal(v, unit), [unit]);
+  return { unit, show, fmt, fromInput };
 }
 
 /** Short text for one set, e.g. "60 × 8", "BW × 12", "45 s", "5 km · 30 min". */

@@ -12,7 +12,8 @@ import { RemindersSettings } from '@/components/ReminderControls';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { LANGUAGES } from '@/i18n';
 import { dayKey } from '@/lib/util';
-import type { DistanceUnit, Settings as S, WeightUnit } from '@/store/types';
+import { useEnergy } from '@/lib/names';
+import type { DistanceUnit, EnergyUnit, Settings as S, WeightUnit } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { useSync } from '@/sync/sync';
 import { useTimers } from '@/timers/useTimers';
@@ -29,6 +30,28 @@ function NumSetting({ k, label, min }: { k: keyof S; label: string; min: number 
         accessibilityLabel={label}
         onChange={v => {
           if (v !== undefined && v >= min) setSetting(k, Math.round(v) as never);
+        }}
+        onBlur={() => toast(t('settings.saved'))}
+      />
+    </Field>
+  );
+}
+
+/** The daily food goal, shown and typed in kcal or kJ (always saved in kcal). */
+function EnergyGoal() {
+  const { t } = useTranslation();
+  const goal = useApp(s => s.settings.calorieGoal);
+  const setSetting = useApp(s => s.setSetting);
+  const energy = useEnergy();
+  const label = t('settings.calorieGoal', { unit: energy.unit });
+  return (
+    <Field label={label}>
+      <NumberInput
+        value={energy.show(goal)}
+        accessibilityLabel={label}
+        onChange={v => {
+          // Not rounded, so a goal typed in kJ shows exactly the same number again.
+          if (v !== undefined && energy.fromInput(v) >= 500) setSetting('calorieGoal', energy.fromInput(v));
         }}
         onBlur={() => toast(t('settings.saved'))}
       />
@@ -95,7 +118,7 @@ export default function Settings() {
         </Row>
         <Row wrap gap={space.md}>
           <NumSetting k="stepGoal" label={t('settings.stepGoal')} min={100} />
-          <NumSetting k="calorieGoal" label={t('settings.calorieGoal')} min={500} />
+          <EnergyGoal />
         </Row>
         <Row wrap gap={space.md}>
           <NumSetting k="proteinGoal" label={t('settings.proteinGoal')} min={10} />
@@ -129,6 +152,17 @@ export default function Settings() {
           options={[
             { value: 'km', label: 'km' },
             { value: 'mi', label: 'mi' },
+          ]}
+        />
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.energyUnit')}
+        </Txt>
+        <Segmented<EnergyUnit>
+          value={settings.energyUnit ?? 'kcal'}
+          onChange={v => setSetting('energyUnit', v)}
+          options={[
+            { value: 'kJ', label: 'kJ' },
+            { value: 'kcal', label: 'kcal' },
           ]}
         />
         <Txt muted small style={{ marginBottom: space.xs }}>

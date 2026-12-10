@@ -104,15 +104,18 @@ export interface BodyWeightEntry {
 
 export type WeightUnit = 'kg' | 'lb';
 export type DistanceUnit = 'km' | 'mi';
+/** Food energy is always stored in kcal; kJ is only for showing and typing (1 kcal = 4.184 kJ). */
+export type EnergyUnit = 'kcal' | 'kJ';
 
 export interface Settings {
   language: string; // 'auto' or a language code like 'en'
   weightUnit: WeightUnit;
   distanceUnit: DistanceUnit;
+  energyUnit: EnergyUnit;
   waterGoalMl: number;
   glassMl: number;
   stepGoal: number;
-  calorieGoal: number;
+  calorieGoal: number; // kcal
   proteinGoal: number;
   restSeconds: number;
   interval: { work: number; rest: number; rounds: number };

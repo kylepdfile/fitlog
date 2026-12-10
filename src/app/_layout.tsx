@@ -1,10 +1,11 @@
-// The frame around the whole app: loads saved data, sets the language, runs the timers, cloud sync, step counting and reminders, shows pop-up messages.
+// The frame around the whole app: loads saved data, sets the language, runs the timers, cloud sync, step counting, reminders and badge celebrations, shows pop-up messages.
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
+import { BadgeEngine } from '@/badges/BadgeEngine';
 import { ToastHost } from '@/components/ui';
 import { applyLanguage } from '@/i18n';
 import { ReminderEngine } from '@/reminders/ReminderEngine';
@@ -40,12 +41,14 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="account" />
         <Stack.Screen name="reminders" />
+        <Stack.Screen name="badges" />
         <Stack.Screen name="plan/[id]" />
       </Stack>
       <TimerEngine />
       <SyncEngine />
       <StepsEngine />
       <ReminderEngine />
+      <BadgeEngine />
       <ToastHost />
     </ThemeProvider>
   );

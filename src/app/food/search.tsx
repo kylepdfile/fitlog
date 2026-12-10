@@ -9,6 +9,7 @@ import { Button, Card, CardTitle, Empty, Grow, Input, Row, Screen, Segmented, to
 import { defaultMeal, isMeal, MEALS, recentFoods } from '@/food/meals';
 import { rememberProduct, searchFoods, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
+import { useEnergy } from '@/lib/names';
 import { fmtInt } from '@/lib/util';
 import type { FoodItem, Meal } from '@/store/types';
 import { useApp } from '@/store/useApp';
@@ -42,6 +43,7 @@ export default function FoodSearch() {
   const addFood = useApp(s => s.addFood);
   const recent = useMemo(() => recentFoods(days), [days]);
   const loc = deviceLocale();
+  const energy = useEnergy();
 
   const search = async () => {
     if (busy || !query.trim()) return;
@@ -68,7 +70,7 @@ export default function FoodSearch() {
   };
 
   const productSub = (p: FoodProduct) =>
-    [p.brand, p.per100.kcal !== undefined ? `${fmtInt(p.per100.kcal, loc)} kcal ${t('food.perHundred', { unit: p.unit })}` : t('food.noCalories')]
+    [p.brand, p.per100.kcal !== undefined ? `${energy.fmt(p.per100.kcal)} ${t('food.perHundred', { unit: p.unit })}` : t('food.noCalories')]
       .filter(Boolean)
       .join(' · ');
 
@@ -122,7 +124,7 @@ export default function FoodSearch() {
               <ListRow
                 key={f.id}
                 title={f.name}
-                sub={[f.amount ? `${fmtInt(f.amount, loc)} ${f.unit ?? 'g'}` : null, `${fmtInt(f.kcal, loc)} kcal`].filter(Boolean).join(' · ')}
+                sub={[f.amount ? `${fmtInt(f.amount, loc)} ${f.unit ?? 'g'}` : null, energy.fmt(f.kcal)].filter(Boolean).join(' · ')}
                 label={f.name}
                 onPress={() => openRecent(f)}
               />
