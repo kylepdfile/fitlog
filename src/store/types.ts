@@ -175,6 +175,7 @@ export interface Settings {
   photoBackgrounds: boolean; // nature / runner photos behind the app
   workoutView: 'focus' | 'list'; // one set at a time, or every set in a list
   welcome?: 'done' | 'skipped'; // the welcome questions were answered or skipped
+  goalFix?: number; // 1 = the too-high food goal from 1.5.0 and older was checked (src/plan/fixOldGoal.ts)
 }
 
 // ---------- Personal plan (from the welcome questions) ----------

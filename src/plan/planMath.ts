@@ -2,7 +2,7 @@
 // and roughly when the goal weight could be reached. It's all maths on the phone (no paid
 // service), using well-known formulas:
 //  - Mifflin–St Jeor for the energy the body uses at rest,
-//  - a standard activity multiplier for training days,
+//  - a careful activity multiplier (daily life with 10,000 steps, plus the workouts),
 //  - about 7,700 kcal per kg of body weight.
 // Safety rules: never plan below a minimum amount of food, never cut more than 25% of what the
 // body needs, never cut food for people under 18, and only use safe weekly paces.
@@ -18,7 +18,11 @@ export function restingKcal(p: Pick<Profile, 'weightKg' | 'heightCm' | 'age' | '
   return base + (p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78);
 }
 
-const ACTIVITY: Record<TrainDays, number> = { low: 1.375, mid: 1.55, high: 1.725 };
+// How much more than resting the body burns in a day: daily life with 10,000 steps, plus the
+// workouts. Kept on the careful side on purpose. The textbook numbers (up to 1.725 for 5+
+// workouts) are for hard exercise almost every day, and most people burn less than they think.
+// Too high a number means a plan that never works, which is worse than one that's a bit strict.
+export const ACTIVITY: Record<TrainDays, number> = { low: 1.3, mid: 1.375, high: 1.45 };
 export const WORKOUTS_A_WEEK: Record<TrainDays, number> = { low: 2, mid: 3, high: 5 };
 
 /** Weekly change in kg for each pace (losing weight, or gaining for muscle). */
@@ -60,7 +64,10 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
     // People who already eat less than they need start at the easy pace.
     const pace: Pace = p.eating === 'less' ? 'easy' : p.pace;
     let cut = (LOSE_PER_WEEK[pace] * KCAL_PER_KG) / 7;
-    const maxCut = needs * 0.25;
+    // Never cut more than 25% of what the body needs (30% for a BMI of 30 or more, where a bigger
+    // cut is still safe and normal).
+    const bmi = p.weightKg / (p.heightCm / 100) ** 2;
+    const maxCut = needs * (bmi >= 30 ? 0.3 : 0.25);
     if (cut > maxCut) { cut = maxCut; softened = true; }
     kcal = needs - cut;
     const min = minimumKcal(p, resting);

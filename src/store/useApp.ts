@@ -8,6 +8,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
+import { fixOldGoal } from '@/plan/fixOldGoal';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
 import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -151,6 +152,7 @@ interface Actions {
   // meal plan
   saveMealPlan: (plan: MealPlan) => void;
   replacePlanMeal: (day: number, index: number, meal: PlanMeal) => void;
+  replacePlanDay: (day: number, meals: PlanMeal[]) => void;
   // data
   importAll: (data: unknown) => void;
   resetAll: () => void;
@@ -415,6 +417,12 @@ export const useApp = create<AppState>()(
       }),
 
       saveMealPlan: plan => set(s => { s.mealPlan = plan; touch(s, 'mealPlan'); }),
+      replacePlanDay: (day, meals) => set(s => {
+        if (!s.mealPlan?.days[day]) return;
+        s.mealPlan.days[day] = meals;
+        s.mealPlan.updatedAt = Date.now();
+        touch(s, 'mealPlan');
+      }),
       replacePlanMeal: (day, index, meal) => set(s => {
         const list = s.mealPlan?.days[day];
         if (!list || !list[index]) return;
@@ -495,7 +503,17 @@ export const useApp = create<AppState>()(
           sync: { ...current.sync, ...(s.sync ?? {}) },
         };
       },
-      onRehydrateStorage: () => () => useApp.setState({ hydrated: true }),
+      onRehydrateStorage: () => () => {
+        // Once after updating: replace the too-high food goal the old maths gave.
+        const s = useApp.getState();
+        if (!s.settings.goalFix) {
+          const fix = fixOldGoal(s);
+          if (fix?.calorieGoal) s.setSetting('calorieGoal', fix.calorieGoal);
+          if (fix?.mealPlan) s.saveMealPlan(fix.mealPlan);
+          s.setSetting('goalFix', 1);
+        }
+        useApp.setState({ hydrated: true });
+      },
     },
   ),
 );

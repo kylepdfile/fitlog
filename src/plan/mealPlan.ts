@@ -34,7 +34,7 @@ const IDEAS: Idea[] = [
   { id: 'chickenSandwich', slots: ['l'], photo: 'sandwich', needs: ['bread', 'chicken'], like: 'sandwich', parts: [['brown-bread', 2], ['chicken-breast', 0.7], ['tomato', 0.5, 'veg']] },
   { id: 'tunaSandwich', slots: ['l'], photo: 'sandwich', needs: ['bread', 'fish'], like: 'sandwich', parts: [['brown-bread', 2], ['tuna', 0.5], ['tomato', 0.5, 'veg']] },
   { id: 'cheeseSandwich', slots: ['l'], photo: 'sandwich', needs: ['bread', 'cheese'], like: 'sandwich', parts: [['brown-bread', 2], ['cheese', 2], ['tomato', 1, 'veg']] },
-  { id: 'bigSalad', slots: ['l', 'd'], photo: 'bigsalad', needs: ['salad'], like: 'bigsalad', parts: [['salad', 1.5], ['chicken-breast', 1, 'chicken'], ['egg', 2, 'eggs'], ['avocado', 0.5, 'avocado'], ['lentils', 0.5, 'beans']] },
+  { id: 'bigSalad', slots: ['l', 'd'], photo: 'bigsalad', needs: ['salad'], like: 'bigsalad', parts: [['salad', 1.5], ['chicken-breast', 1, 'chicken'], ['egg', 2, 'eggs'], ['avocado', 0.5, 'avocado'], ['lentils', 0.5, 'beans'], ['brown-bread', 1, 'bread']] },
   { id: 'beansToast', slots: ['l'], photo: 'beans', needs: ['beans', 'bread'], parts: [['baked-beans', 1.5], ['brown-bread', 2], ['egg', 1, 'eggs']] },
   { id: 'tunaPotato', slots: ['l'], photo: 'potatoes', needs: ['potatoes', 'fish'], parts: [['potato', 1.5], ['tuna', 0.5], ['salad', 1, 'salad']] },
   { id: 'pastaVeg', slots: ['l', 'd'], photo: 'pastadish', needs: ['pasta', 'veg'], like: 'pastadish', parts: [['pasta', 1.5], ['veg', 1], ['cheese', 1, 'cheese']] },
@@ -43,7 +43,7 @@ const IDEAS: Idea[] = [
   { id: 'pastaMince', slots: ['d', 'l'], photo: 'pastadish', needs: ['pasta', 'beef'], like: 'pastadish', parts: [['pasta', 1.5], ['mince', 1], ['tomato', 1, 'veg']] },
   { id: 'stewPap', slots: ['d'], photo: 'stew', needs: ['beef', 'pap'], like: 'stew', parts: [['beef-stew', 1], ['pap', 1], ['chakalaka', 0.5, 'veg']] },
   { id: 'stewRice', slots: ['d'], photo: 'stew', needs: ['beef', 'rice'], like: 'stew', parts: [['beef-stew', 1], ['rice', 1]] },
-  { id: 'burger', slots: ['d', 'l'], photo: 'burger', needs: ['beef', 'bread'], like: 'burger', parts: [['burger', 1], ['salad', 1, 'salad']] },
+  { id: 'burger', slots: ['d', 'l'], photo: 'burger', needs: ['beef', 'bread'], like: 'burger', parts: [['burger', 1], ['salad', 1, 'salad'], ['potato', 1, 'potatoes']] },
   { id: 'stirFry', slots: ['d', 'l'], photo: 'stirfry', needs: ['chicken', 'veg'], like: 'stirfry', parts: [['chicken-breast', 1], ['veg', 1.5], ['rice', 1, 'rice']] },
   { id: 'pizza', slots: ['d'], photo: 'pizza', needs: [], like: 'pizza', parts: [['pizza', 2], ['salad', 1, 'salad']] },
   { id: 'fishVeg', slots: ['d'], photo: 'fish', needs: ['fish'], parts: [['fish', 1], ['potato', 1.5, 'potatoes'], ['veg', 1, 'veg']] },
@@ -103,26 +103,46 @@ const SLOTS: Record<EatPattern, { slot: Slot; share: number }[]> = {
 const MEAL_OF: Record<Slot, Meal> = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snack' };
 
 /** Ideas that fit a slot, best first: meals they ticked, then the rest that only use liked foods. */
-function pool(slot: Slot, a: MealAnswers): Idea[] {
+function pool(slot: Slot, a: MealAnswers, all = false): Idea[] {
   const fits = (strict: boolean) => IDEAS.filter(i => i.slots.includes(slot) && partsFor(i, a, strict));
   let list = fits(true);
   if (!list.length) list = fits(false); // very picky: fall back to anything they're allowed to eat
   const liked = list.filter(i => i.like && a.meals.includes(i.like));
-  if (liked.length >= 2) return liked;
+  if (liked.length >= 2 && !all) return liked;
   return [...liked, ...list.filter(i => !liked.includes(i))];
 }
 
-function scaled(idea: Idea, a: MealAnswers, slot: Slot, targetKcal: number): PlanMeal {
+// Foods that come in pieces, so a meal says "3 eggs", not "3.6 eggs": [food, smallest step].
+const PIECES: Record<string, number> = {
+  egg: 1, 'brown-bread': 1, banana: 1, apple: 1, pancake: 1, wrap: 1, burger: 1, pizza: 1,
+  chicken: 1, fish: 1, yoghurt: 1, avocado: 0.5, potato: 0.5, steak: 0.25,
+};
+// How much a meal may grow or shrink to fit the day. Snacks stay a normal snack (a banana is one
+// banana); breakfast, lunch and dinner do the fitting, but never turn into a silly amount.
+const MAIN_MIN = 0.6;
+const MAIN_MAX = 1.7;
+
+function sized(idea: Idea, a: MealAnswers, slot: Slot, targetKcal: number): PlanMeal {
   const parts = partsFor(idea, a, false) ?? [];
-  const base = parts.map(([id, n]) => ({ id, g: (commonById(id)?.g ?? 100) * n }));
-  const kcalOf = (id: string, g: number) => ((commonById(id)?.kcal ?? 0) * g) / 100;
-  const baseKcal = base.reduce((sum, p) => sum + kcalOf(p.id, p.g), 0) || 1;
-  const factor = Math.min(2.2, Math.max(0.5, targetKcal / baseKcal));
-  const items = base.map(p => ({ food: p.id, g: Math.max(5, Math.round((p.g * factor) / 5) * 5) }));
+  const food = (id: string) => commonById(id);
+  const baseKcal = parts.reduce((sum, [id, n]) => sum + ((food(id)?.kcal ?? 0) * (food(id)?.g ?? 100) * n) / 100, 0) || 1;
+  const factor = slot === 's' ? 1 : Math.min(MAIN_MAX, Math.max(MAIN_MIN, targetKcal / baseKcal));
+  const items = parts.map(([id, n]) => {
+    const f = food(id);
+    const portionG = f?.g ?? 100;
+    const step = PIECES[id];
+    if (step) {
+      // Round to whole pieces, but never past the biggest size (1 burger can't become 2).
+      const most = Math.max(step, Math.floor((n * Math.max(1, factor === 1 ? 1 : MAIN_MAX)) / step) * step);
+      const pieces = Math.min(most, Math.max(step, Math.round((n * factor) / step) * step));
+      return { food: id, g: Math.round(pieces * portionG) };
+    }
+    return { food: id, g: Math.max(5, Math.round((portionG * n * factor) / 5) * 5) };
+  });
   let kcal = 0;
   let protein = 0;
   for (const it of items) {
-    const f = commonById(it.food);
+    const f = food(it.food);
     if (!f) continue;
     kcal += (f.kcal * it.g) / 100;
     protein += (f.protein * it.g) / 100;
@@ -130,38 +150,124 @@ function scaled(idea: Idea, a: MealAnswers, slot: Slot, targetKcal: number): Pla
   return { idea: idea.id, slot: MEAL_OF[slot], items, kcal: Math.round(kcal), protein: Math.round(protein) };
 }
 
+const ideaById = (id: string) => IDEAS.find(i => i.id === id);
+
+/** True when a breakfast, lunch or dinner idea can be sized close to the target. */
+function canReach(idea: Idea, a: MealAnswers, slot: Slot, target: number) {
+  const smallest = sized(idea, a, slot, 0).kcal;
+  const biggest = sized(idea, a, slot, Infinity).kcal;
+  return target >= smallest * 0.9 && target <= biggest * 1.05;
+}
+const slotOf = (m: PlanMeal) => (Object.keys(MEAL_OF) as Slot[]).find(s => MEAL_OF[s] === m.slot)!;
+
+/**
+ * Makes a day add up to the target: snacks stay as they are, and breakfast, lunch and dinner
+ * share out the difference (bigger meals take more of it). `fixed` meals (already eaten) aren't changed.
+ */
+function fitDay(meals: PlanMeal[], a: MealAnswers, target: number, fixed: Set<number> = new Set()): PlanMeal[] {
+  let out = meals;
+  for (let round = 0; round < 4; round++) {
+    const total = out.reduce((s, m) => s + m.kcal, 0);
+    const diff = target - total;
+    if (Math.abs(diff) <= target * 0.015) break;
+    const movable = out.map((m, i) => ({ m, i })).filter(({ m, i }) => m.slot !== 'snack' && !fixed.has(i));
+    const movableKcal = movable.reduce((s, x) => s + x.m.kcal, 0);
+    if (!movableKcal) break;
+    const next = out.slice();
+    for (const { m, i } of movable) {
+      const idea = ideaById(m.idea);
+      if (idea) next[i] = sized(idea, a, slotOf(m), m.kcal + (diff * m.kcal) / movableKcal);
+    }
+    const changed = next.some((m, i) => m.kcal !== out[i].kcal);
+    out = next;
+    if (!changed) break; // meals can't grow or shrink any more
+  }
+  return out;
+}
+
+/** Still short (a big target)? Add a snack or two before dinner, unless they only want 3 meals. */
+function topUp(meals: PlanMeal[], a: MealAnswers, target: number, start: number, fixed: Set<number> = new Set()): PlanMeal[] {
+  let out = meals;
+  for (let n = 0; n < 2 && a.pattern !== 'three'; n++) {
+    if (target - out.reduce((s, m) => s + m.kcal, 0) <= target * 0.04) break;
+    const used = new Set(out.map(m => m.idea));
+    const list = pool('s', a).filter(i => !used.has(i.id));
+    if (!list.length) break;
+    const snack = sized(list[(start + n) % list.length], a, 's', 0);
+    const at = out.findIndex(m => m.slot === 'dinner');
+    const where = at < 0 ? out.length : at;
+    out = [...out.slice(0, where), snack, ...out.slice(where)];
+    // Meals after the new snack moved one place along.
+    const moved = new Set([...fixed].map(i => (i >= where ? i + 1 : i)));
+    out = fitDay(out, a, target, moved);
+  }
+  return out;
+}
+
 export function buildMealPlan(a: MealAnswers, kcalTarget: number): MealPlan {
   const slots = SLOTS[a.pattern];
   const days: PlanMeal[][] = [];
   for (let d = 0; d < 7; d++) {
     const used = new Set<string>();
-    const meals: PlanMeal[] = [];
-    slots.forEach(({ slot, share }, pos) => {
+    // The next idea in line that isn't used yet today, preferring one that can be sized to the target.
+    const pick = (slot: Slot, pos: number, target: number) => {
       const list = pool(slot, a);
-      if (!list.length) return;
-      let k = (d + pos * 3) % list.length;
-      for (let tries = 0; tries < list.length && used.has(list[k].id); tries++) k = (k + 1) % list.length;
-      used.add(list[k].id);
-      meals.push(scaled(list[k], a, slot, kcalTarget * share));
+      if (!list.length) return null;
+      const start = (d + pos * 3) % list.length;
+      const order = list.map((_, j) => list[(start + j) % list.length]).filter(i => !used.has(i.id));
+      // None of their ticked meals can be that big (or small)? Then another meal made from foods they like.
+      const others = slot === 's' ? [] : pool(slot, a, true).filter(i => !used.has(i.id) && !list.includes(i));
+      const idea = (slot !== 's' && (order.find(i => canReach(i, a, slot, target)) || others.find(i => canReach(i, a, slot, target)))) || order[0];
+      if (!idea) return null;
+      used.add(idea.id);
+      return idea;
+    };
+    let meals: PlanMeal[] = [];
+    slots.forEach(({ slot, share }, pos) => {
+      const idea = pick(slot, pos, kcalTarget * share);
+      if (idea) meals.push(sized(idea, a, slot, kcalTarget * share));
     });
+    meals = fitDay(meals, a, kcalTarget);
+    meals = topUp(meals, a, kcalTarget, d);
     days.push(meals);
   }
   return { kcal: kcalTarget, answers: a, days, updatedAt: Date.now() };
 }
 
 /** Another idea for the same meal (the next one in line), sized to the same amount of food. */
-export function swapMeal(plan: MealPlan, day: number, index: number): PlanMeal | null {
-  const current = plan.days[day]?.[index];
+export function swapMeal(plan: MealPlan, day: number, index: number, eaten: Set<number> = new Set()): PlanMeal[] | null {
+  const meals = plan.days[day];
+  const current = meals?.[index];
   if (!current) return null;
-  const slot = (Object.keys(MEAL_OF) as Slot[]).find(s => MEAL_OF[s] === current.slot)!;
-  const others = new Set(plan.days[day].filter((_, i) => i !== index).map(m => m.idea));
+  const slot = slotOf(current);
+  const others = new Set(meals.filter((_, i) => i !== index).map(m => m.idea));
   const list = pool(slot, plan.answers).filter(i => !others.has(i.id));
   if (list.length < 2) return null;
+  // The next one in line, preferring one that can be sized like the meal it replaces.
   const at = list.findIndex(i => i.id === current.idea);
-  const next = list[(at + 1) % list.length];
-  const share = SLOTS[plan.answers.pattern].filter(s => s.slot === slot);
-  const target = current.kcal || (plan.kcal * (share[0]?.share ?? 0.25));
-  return scaled(next, plan.answers, slot, target);
+  const order = list.map((_, j) => list[(at + 1 + j) % list.length]).filter(i => i.id !== current.idea);
+  const next = (slot !== 's' && order.find(i => canReach(i, plan.answers, slot, current.kcal))) || order[0];
+  const swapped = meals.slice();
+  swapped[index] = sized(next, plan.answers, slot, current.kcal);
+  // The day still adds up: the meals that weren't eaten yet (the new one too) make up any difference.
+  const fitted = fitDay(swapped, plan.answers, plan.kcal, eaten);
+  return topUp(fitted, plan.answers, plan.kcal, day + index, eaten);
+}
+
+/** What's in a meal, short: "3 × Egg · 2 × Brown bread or toast · 150 g Rice". */
+export function mealItemsText(m: PlanMeal): string {
+  return m.items
+    .map(it => {
+      const f = commonById(it.food);
+      if (!f) return null;
+      if (PIECES[it.food]) {
+        const n = Math.round((it.g / f.g) * 4) / 4;
+        return `${n} × ${f.name}`;
+      }
+      return `${it.g} ${f.unit} ${f.name}`;
+    })
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export const ideaPhoto = (id: string): PlanPhoto => IDEAS.find(i => i.id === id)?.photo ?? 'plate';

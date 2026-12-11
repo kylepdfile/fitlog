@@ -11,7 +11,7 @@ import { Button, toast } from '@/components/ui';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { kgTo } from '@/lib/util';
-import { buildMealPlan, dayTotals, FOOD_LIKES, ideaPhoto, MEAL_LIKES } from '@/plan/mealPlan';
+import { buildMealPlan, dayTotals, FOOD_LIKES, ideaPhoto, mealItemsText, MEAL_LIKES } from '@/plan/mealPlan';
 import { makePlan } from '@/plan/planMath';
 import type { PlanPhoto } from '@/plan/photos';
 import { weekdayName, weekdayOf } from '@/plan/workoutPlan';
@@ -153,6 +153,9 @@ export default function MealSetup() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={st.slot}>{t(`today.meals.${m.slot}`)}</Text>
               <Text style={st.mealName}>{t('planMaker.idea', { returnObjects: true })[m.idea] ?? m.idea}</Text>
+              <Text style={st.items} numberOfLines={2}>
+                {mealItemsText(m)}
+              </Text>
             </View>
             <Text style={st.muted}>{energy.fmt(m.kcal)}</Text>
           </View>
@@ -176,6 +179,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const st = StyleSheet.create({
+  items: { color: colors.text2, fontSize: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
   chip: { minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(15,17,21,0.55)', justifyContent: 'center' },
   chipOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: 'rgba(255,122,61,0.3)' },

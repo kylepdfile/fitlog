@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { dayKey } from '@/lib/util';
 import { useEnergy } from '@/lib/names';
-import { ideaPhoto, mealToFoods, swapMeal } from '@/plan/mealPlan';
+import { ideaPhoto, mealItemsText, mealToFoods, swapMeal } from '@/plan/mealPlan';
 import { dayLog, useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
 import { Thumb } from './PlanPhotos';
@@ -26,9 +26,11 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
     toast(t('plans.ateAdded'));
   };
   const swap = (i: number) => {
-    const next = swapMeal(plan, day, i);
+    // Meals already eaten today stay as they are; the others make the day add up again.
+    const done = new Set(isToday ? meals.map((_, k) => k).filter(k => eaten.has(`${today}#${k}`)) : []);
+    const next = swapMeal(plan, day, i, done);
     if (!next) return toast(t('plans.noSwap'));
-    useApp.getState().replacePlanMeal(day, i, next);
+    useApp.getState().replacePlanDay(day, next);
   };
 
   return (
@@ -43,6 +45,9 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
               <Text style={st.slot}>{t(`today.meals.${m.slot}`)}</Text>
               <Text style={st.name} numberOfLines={2}>
                 {name}
+              </Text>
+              <Text style={st.items} numberOfLines={2}>
+                {mealItemsText(m)}
               </Text>
               <Text style={st.muted}>{energy.fmt(m.kcal)}</Text>
             </View>
@@ -71,6 +76,7 @@ const st = StyleSheet.create({
   slot: { color: '#ffb088', fontSize: 12, fontWeight: '700' },
   name: { color: colors.text, fontSize: font.body, fontWeight: '700' },
   muted: { color: colors.text2, fontSize: font.small },
+  items: { color: colors.text2, fontSize: 12 },
   ghost: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', justifyContent: 'center' },
   ghostText: { color: colors.text, fontWeight: '700', fontSize: font.small },
   ate: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.md, backgroundColor: colors.accent, justifyContent: 'center' },
