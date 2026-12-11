@@ -47,6 +47,7 @@ const ROWS: Row[] = [
   ['tea', 'Tea with milk', '1 cup', 250, 12, 0.5, 'bs', 'rooibos|tea', 'ml'],
   ['sugar', 'Sugar', '1 teaspoon', 4, 387, 0, 'b', 'sugar'],
   ['juice', 'Orange juice', '1 glass', 250, 45, 0.7, 'b', 'orange juice|juice', 'ml'],
+  ['pancake', 'Pancake', '1 pancake', 40, 227, 6.4, 'bs', 'pancakes|pancake|flapjacks|crumpets'],
   // Lunch & dinner
   ['chicken-breast', 'Chicken breast', '100 g cooked', 100, 165, 31, 'ld', 'chicken breast|chicken fillet'],
   ['chicken', 'Chicken (roast or braai)', '1 piece', 120, 229, 25, 'ld', 'braai chicken|roast chicken|chicken piece|chicken thigh|chicken drumstick|chicken'],
@@ -79,6 +80,7 @@ const ROWS: Row[] = [
   ['vetkoek', 'Vetkoek', '1 vetkoek', 80, 330, 7, 'ls', 'vetkoek|fat cake|amagwinya'],
   ['bunny', 'Bunny chow', '1 quarter', 350, 200, 9, 'ld', 'bunny chow|bunny'],
   ['soup', 'Soup', '1 bowl', 250, 40, 2, 'ld', 'soup', 'ml'],
+  ['beef-stew', 'Beef stew', '1 cup', 250, 100, 9, 'ld', 'beef stew|stew'],
   // Snacks & drinks
   ['nuts', 'Nuts', '1 handful', 30, 607, 20, 's', 'almonds|cashews|nuts'],
   ['peanuts', 'Peanuts', '1 handful', 30, 567, 26, 's', 'peanuts'],

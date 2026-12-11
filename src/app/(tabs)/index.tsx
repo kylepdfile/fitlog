@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { Big, Button, Card, CardTitle, Divider, Grow, IconButton, Input, Meter, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
+import { PlanMealsList } from '@/components/PlanMealsList';
 import { StepsCard } from '@/components/StepsCard';
 import { StreakCard } from '@/components/StreakCard';
 import { defaultMeal, MEALS } from '@/food/meals';
@@ -12,6 +13,7 @@ import { deviceLocale } from '@/i18n';
 import { useEnergy, useUnits } from '@/lib/names';
 import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKg } from '@/lib/util';
 import { useStartWorkout } from '@/lib/workouts';
+import { weekdayOf } from '@/plan/workoutPlan';
 import type { Meal } from '@/store/types';
 import { dayLog, useApp } from '@/store/useApp';
 import { useNow } from '@/timers/useTimers';
@@ -30,7 +32,9 @@ function WorkoutCard() {
   const today = dayKey();
   const doneToday = workouts.filter(w => dayKey(w.end ?? w.start) === today).map(w => w.name);
   const plan = plans.find(p => p.id === currentPlan?.planId);
-  const next = plan?.days[Math.min(currentPlan?.dayIndex ?? 0, plan.days.length - 1)];
+  // A plan with a weekly schedule (made in the Plans tab) shows today's workout, or a rest day.
+  const scheduled = plan?.schedule ? (plan.schedule[weekdayOf()] ?? null) : undefined;
+  const next = scheduled !== undefined ? plan?.days.find(d => d.id === scheduled) : plan?.days[Math.min(currentPlan?.dayIndex ?? 0, plan.days.length - 1)];
 
   if (active?.started === false) {
     return (
@@ -58,10 +62,22 @@ function WorkoutCard() {
     <Card>
       <CardTitle icon="workout">{t('today.workoutTitle')}</CardTitle>
       {doneToday.length > 0 && <Txt style={{ marginBottom: space.sm }}>✅ {t('today.doneToday', { names: doneToday.join(', ') })}</Txt>}
-      {plan && next && next.items.length > 0 ? (
+      {scheduled === null ? (
+        <>
+          <Txt style={{ marginBottom: space.md }}>{t('plans.restToday')}</Txt>
+          <Row>
+            <Grow>
+              <Button variant="ghost" title={t('plans.seeWeek')} onPress={() => router.navigate('/(tabs)/plans')} />
+            </Grow>
+            <Grow>
+              <Button variant="ghost" title={t('plans.trainAnyway')} onPress={() => router.navigate('/(tabs)/workout')} />
+            </Grow>
+          </Row>
+        </>
+      ) : plan && next && next.items.length > 0 ? (
         <>
           <Txt muted small>
-            {t('today.nextInPlan')}
+            {scheduled !== undefined ? t('plans.todayInPlan') : t('today.nextInPlan')}
           </Txt>
           <Txt style={{ marginVertical: space.sm }}>
             <Txt bold>{next.name}</Txt>
@@ -72,6 +88,22 @@ function WorkoutCard() {
       ) : (
         <Button title={t('today.startWorkout')} onPress={startEmpty} />
       )}
+    </Card>
+  );
+}
+
+/** Today's meals from the meal plan, with "I ate it". */
+function PlanMealsCard() {
+  const { t } = useTranslation();
+  const hasPlan = useApp(s => !!s.mealPlan);
+  if (!hasPlan) return null;
+  return (
+    <Card>
+      <CardTitle icon="meal">{t('plans.mealsToday')}</CardTitle>
+      <PlanMealsList day={weekdayOf()} isToday />
+      <Txt muted small style={{ marginTop: space.sm }}>
+        {t('plans.ateElse')}
+      </Txt>
     </Card>
   );
 }
@@ -240,6 +272,7 @@ export default function Today() {
         <WaterCard />
         <StepsCard />
       </Row>
+      <PlanMealsCard />
       <FoodCard />
       <WeightCard />
     </Screen>

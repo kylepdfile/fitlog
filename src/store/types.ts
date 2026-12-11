@@ -65,6 +65,55 @@ export interface Plan {
   description?: string;
   days: PlanDay[];
   updatedAt: number;
+  /** Which plan day is on each weekday, Monday first (7 entries; null = rest day). Made by the Plans questions. */
+  schedule?: (string | null)[];
+  /** The answers this plan was made from (only for plans FitLog made for you). */
+  made?: WorkoutAnswers & { goal: Goal; cardioPct: number };
+}
+
+// ---------- Plans made from the Plans questions ----------
+export type TrainWhere = 'gym' | 'home' | 'outside';
+export type HomeKit = 'none' | 'dumbbells' | 'bands' | 'kettlebell' | 'pullup' | 'bench' | 'rope' | 'cardio';
+export type TrainLevel = 'new' | 'some' | 'often';
+
+export interface WorkoutAnswers {
+  where: TrainWhere[];
+  kit: HomeKit[];
+  weekdays: number[]; // 0 = Monday … 6 = Sunday
+  minutes: number;
+  level: TrainLevel;
+}
+
+export type FoodLike =
+  | 'chicken' | 'beef' | 'fish' | 'eggs' | 'rice' | 'pap' | 'potatoes' | 'bread' | 'pasta'
+  | 'beans' | 'veg' | 'salad' | 'fruit' | 'dairy' | 'cheese' | 'nuts' | 'oats' | 'avocado';
+export type MealLike =
+  | 'oatsfruit' | 'eggtoast' | 'pancakes' | 'curry' | 'wrap' | 'sandwich'
+  | 'pastadish' | 'stew' | 'bigsalad' | 'burger' | 'stirfry' | 'pizza';
+export type FoodAvoid = 'vegetarian' | 'noPork' | 'noFish' | 'noDairy' | 'halal';
+export type EatPattern = 'three' | 'snacks' | 'five';
+
+export interface MealAnswers {
+  foods: FoodLike[];
+  meals: MealLike[];
+  avoid: FoodAvoid[];
+  pattern: EatPattern;
+}
+
+/** One meal in the meal plan: an idea (e.g. "Chicken curry with rice") with amounts that fit the day. */
+export interface PlanMeal {
+  idea: string;
+  slot: Meal;
+  items: { food: string; g: number }[]; // food = an everyday food id (src/food/common.ts)
+  kcal: number;
+  protein: number;
+}
+
+export interface MealPlan {
+  kcal: number; // the daily target it was made for
+  answers: MealAnswers;
+  days: PlanMeal[][]; // 7 days, Monday first
+  updatedAt: number;
 }
 
 /** Nutrition per 100 g (or 100 ml for drinks). */
@@ -90,6 +139,8 @@ export interface FoodItem {
   barcode?: string;
   brand?: string;
   per100?: Per100;
+  /** Set when it was added with "I ate it" from the meal plan: '<YYYY-MM-DD>#<meal number>'. */
+  planMeal?: string;
 }
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -196,5 +247,6 @@ export interface AppData {
   profile: Profile | null; // answers to the welcome questions
   myFoods: MyFood[];
   myMeals: MyMeal[];
+  mealPlan: MealPlan | null;
   sync: SyncMeta;
 }

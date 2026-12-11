@@ -16,9 +16,8 @@ import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { dayKey, fmtInt, kgTo, toKg } from '@/lib/util';
 import { PhotoBackground } from '@/look/backgrounds';
-import { makePlan, starterPlanKey } from '@/plan/planMath';
-import { PLAN_TEMPLATES } from '@/store/library';
-import type { Eating, Goal, Pace, Profile, Sex, TrainDays, TrainPlace } from '@/store/types';
+import { makePlan } from '@/plan/planMath';
+import type { Eating, Goal, Pace, Profile, Sex, TrainDays } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, maxWidth, photoTextShadow, radius, space } from '@/theme';
 
@@ -41,7 +40,7 @@ export default function Welcome() {
   const setSetting = useApp(s => s.setSetting);
   const showSaved = params.show === 'plan' && !!saved;
   const [step, setStep] = useState(showSaved ? STEPS + 1 : 0);
-  const [a, setA] = useState<Answers>(() => (saved ? { ...saved } : { weightKg: lastWeight, pace: 'steady', minutes: 45 }));
+  const [a, setA] = useState<Answers>(() => (saved ? { ...saved } : { weightKg: lastWeight, pace: 'steady', minutes: 45, place: 'gym' }));
   const [createdAt, setCreatedAt] = useState(() => (showSaved ? saved!.createdAt : Date.now()));
   const [viewing, setViewing] = useState(showSaved); // looking at the saved plan (not making a new one)
   const set = (patch: Answers) => setA(x => ({ ...x, ...patch }));
@@ -61,7 +60,7 @@ export default function Welcome() {
       if (a.goalKg !== undefined && (a.goalKg < 30 || a.goalKg > 300)) return t('welcome.checkGoalWeight');
       if (!a.sex) return t('welcome.pickBody');
     }
-    if (step === 2 && (!a.days || !a.place || !a.minutes)) return t('welcome.answerAll');
+    if (step === 2 && !a.days) return t('welcome.answerAll');
     if (step === 3 && (!a.eating || !a.pace)) return t('welcome.answerAll');
     return null;
   };
@@ -219,25 +218,7 @@ function TrainStep({ a, set }: StepProps) {
           ]}
         />
       </QuestionBox>
-      <QuestionBox title={t('welcome.placeQ')}>
-        <Chips<TrainPlace>
-          wrap
-          value={a.place}
-          onChange={v => set({ place: v })}
-          options={(['gym', 'homeWeights', 'homeNone', 'outside'] as const).map(v => ({ value: v, label: t(`welcome.place.${v}`) }))}
-        />
-      </QuestionBox>
-      <QuestionBox title={t('welcome.minutesQ')}>
-        <Chips<number>
-          value={a.minutes}
-          onChange={v => set({ minutes: v })}
-          options={[
-            { value: 20, label: t('welcome.min', { n: 20 }) },
-            { value: 45, label: t('welcome.min', { n: 45 }) },
-            { value: 60, label: t('welcome.hourPlus') },
-          ]}
-        />
-      </QuestionBox>
+      <Text style={st.note}>{t('welcome.trainLater')}</Text>
     </>
   );
 }
@@ -331,23 +312,19 @@ function PlanPage({ answers, createdAt, viewing, onChange }: { answers: Answers;
       ? t('welcome.plan.reach', { w: w(profile.goalKg), date: date(plan.goalDate) })
       : t(`welcome.plan.goalLine.${profile.goal}`);
 
-  const apply = () => {
+  const apply = (next: 'plans' | 'today') => {
     const s = useApp.getState();
     s.setProfile(profile);
     s.setSetting('calorieGoal', plan.kcal);
     s.setSetting('proteinGoal', plan.proteinG);
     s.setSetting('stepGoal', plan.steps);
     s.setSetting('welcome', 'done');
-    // A starter workout plan that fits the answers, unless it's already there.
-    const key = starterPlanKey(profile);
-    const tpl = PLAN_TEMPLATES.find(x => x.key === key);
-    const have = tpl && s.plans.find(p => p.name === tpl.name);
-    const planId = have ? have.id : s.addPlanFromTemplate(key);
-    if (planId && s.currentPlan?.planId !== planId) s.setCurrentPlan(planId, 0);
     // Save today's weight too, so Progress can show the journey from day one.
     if (!s.bodyWeight.some(b => b.date === dayKey())) s.logBodyWeight(profile.weightKg);
     toast(t('welcome.plan.saved'));
-    if (router.canGoBack()) router.back();
+    // The workout and meal plans are made in the Plans tab, with a few more questions.
+    if (next === 'plans') router.replace('/(tabs)/plans');
+    else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 
@@ -389,7 +366,11 @@ function PlanPage({ answers, createdAt, viewing, onChange }: { answers: Answers;
             <Button variant="ghost" title={t('welcome.plan.change')} onPress={onChange} />
           </>
         ) : (
-          <Button title={t('welcome.plan.go')} onPress={apply} style={st.bigBtn} />
+          <>
+            <Button title={t('welcome.plan.makePlans')} onPress={() => apply('plans')} style={st.bigBtn} />
+            <Button variant="ghost" title={t('welcome.plan.later')} onPress={() => apply('today')} />
+            <Text style={[st.note, { textAlign: 'center', marginBottom: 0 }]}>{t('welcome.plan.plansNote')}</Text>
+          </>
         )}
       </View>
     </>

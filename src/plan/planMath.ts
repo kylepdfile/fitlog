@@ -9,6 +9,8 @@
 import type { Pace, Profile, TrainDays } from '@/store/types';
 
 const KCAL_PER_KG = 7700;
+/** The step goal every plan starts with. People can lower it, but they're told it slows them down. */
+export const STEP_GOAL = 10_000;
 
 /** Energy used at rest (kcal a day). "Rather not say" uses the middle of the two formulas. */
 export function restingKcal(p: Pick<Profile, 'weightKg' | 'heightCm' | 'age' | 'sex'>) {
@@ -89,7 +91,7 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
   return {
     kcal: Math.round(kcal / 10) * 10,
     proteinG,
-    steps: p.goal === 'fit' ? 10_000 : 8_000,
+    steps: STEP_GOAL, // everyone aims for 10,000 a day
     workoutsPerWeek: WORKOUTS_A_WEEK[p.days],
     minutes: p.minutes,
     perWeek: Math.round(perWeek * 100) / 100,
@@ -104,4 +106,20 @@ export function starterPlanKey(p: Profile): string {
   if (p.days === 'high') return 'push-pull-legs';
   if (p.days === 'mid' && p.goal === 'muscle') return 'upper-lower';
   return 'beginner-full-body';
+}
+
+/**
+ * When the goal weight could be reached with a lower step goal (the plan counts on 10,000 a day).
+ * Each step burns roughly 0.0005 kcal per kg of body weight. Returns undefined when it can't be
+ * worked out (no weight-loss goal), or Infinity when the fewer steps cancel out the weight loss.
+ */
+export function goalDateWithSteps(p: Profile, steps: number): number | undefined {
+  const plan = makePlan(p);
+  if (!plan.goalDate || plan.perWeek >= 0 || p.goalKg === undefined) return undefined;
+  if (steps >= STEP_GOAL) return plan.goalDate;
+  const lessKcalADay = (STEP_GOAL - steps) * 0.0005 * p.weightKg;
+  const perWeek = plan.perWeek + (lessKcalADay * 7) / KCAL_PER_KG;
+  if (perWeek >= -0.01) return Infinity;
+  const weeks = Math.abs((p.goalKg - p.weightKg) / perWeek);
+  return p.createdAt + Math.round(weeks * 7) * 86_400_000;
 }

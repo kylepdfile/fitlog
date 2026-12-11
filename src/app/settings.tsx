@@ -10,9 +10,10 @@ import { StepsSettings } from '@/components/StepsCard';
 import { AccountCard } from '@/components/AccountCard';
 import { RemindersSettings } from '@/components/ReminderControls';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
-import { LANGUAGES } from '@/i18n';
+import { deviceLocale, LANGUAGES } from '@/i18n';
 import { dayKey } from '@/lib/util';
 import { useEnergy } from '@/lib/names';
+import { goalDateWithSteps, STEP_GOAL } from '@/plan/planMath';
 import type { DistanceUnit, EnergyUnit, Settings as S, WeightUnit } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { useSync } from '@/sync/sync';
@@ -34,6 +35,36 @@ function NumSetting({ k, label, min }: { k: keyof S; label: string; min: number 
         onBlur={() => toast(t('settings.saved'))}
       />
     </Field>
+  );
+}
+
+/** Shown when the step goal is under 10,000: it's allowed, but it slows progress down. */
+function StepGoalNote() {
+  const { t } = useTranslation();
+  const steps = useApp(s => s.settings.stepGoal);
+  const profile = useApp(s => s.profile);
+  const setSetting = useApp(s => s.setSetting);
+  if (steps >= STEP_GOAL) return null;
+  const loc = deviceLocale();
+  const day = (ms: number) => new Date(ms).toLocaleDateString(loc, { day: 'numeric', month: 'long' });
+  const later = profile ? goalDateWithSteps(profile, steps) : undefined;
+  const normal = profile ? goalDateWithSteps(profile, STEP_GOAL) : undefined;
+  const text =
+    later === Infinity
+      ? t('settings.stepsTooFew')
+      : later && normal
+        ? t('settings.stepsSlower', { n: steps.toLocaleString(loc), later: day(later), date: day(normal) })
+        : t('settings.stepsSlowerNoDate');
+  return (
+    <View style={{ borderRadius: 14, backgroundColor: 'rgba(255,176,136,0.14)', borderWidth: 1, borderColor: 'rgba(255,176,136,0.5)', padding: space.md, marginBottom: space.md }}>
+      <Txt bold style={{ color: '#ffb088' }}>
+        {t('settings.stepsBest')}
+      </Txt>
+      <Txt small style={{ marginTop: space.xs, marginBottom: space.sm }}>
+        {text}
+      </Txt>
+      <Button small title={t('settings.keep10k')} onPress={() => setSetting('stepGoal', STEP_GOAL)} />
+    </View>
   );
 }
 
@@ -133,6 +164,7 @@ export default function Settings() {
           <NumSetting k="stepGoal" label={t('settings.stepGoal')} min={100} />
           <EnergyGoal />
         </Row>
+        <StepGoalNote />
         <Row wrap gap={space.md}>
           <NumSetting k="proteinGoal" label={t('settings.proteinGoal')} min={10} />
           <NumSetting k="restSeconds" label={t('settings.restSeconds')} min={10} />

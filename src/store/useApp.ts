@@ -10,7 +10,7 @@ import { immer } from 'zustand/middleware/immer';
 import { dayKey, uid } from '@/lib/util';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
-import type { AppData, DayLog, Exercise, FoodItem, MyFood, MyMeal, Plan, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 const DATA_VERSION = 2;
 
@@ -58,6 +58,7 @@ export function freshData(): AppData {
     profile: null,
     myFoods: [],
     myMeals: [],
+    mealPlan: null,
     sync: freshSync(),
   };
 }
@@ -145,6 +146,11 @@ interface Actions {
   updatePlan: (id: string, fn: (p: Plan) => void) => void;
   deletePlan: (id: string) => void;
   setCurrentPlan: (planId: string, dayIndex?: number) => void;
+  /** Saves a plan made from the Plans questions (replacing the last one made that way) and makes it current. */
+  saveMadePlan: (plan: Omit<Plan, 'updatedAt'>) => void;
+  // meal plan
+  saveMealPlan: (plan: MealPlan) => void;
+  replacePlanMeal: (day: number, index: number, meal: PlanMeal) => void;
   // data
   importAll: (data: unknown) => void;
   resetAll: () => void;
@@ -399,6 +405,23 @@ export const useApp = create<AppState>()(
         }
       }),
       setCurrentPlan: (planId, dayIndex = 0) => set(s => { s.currentPlan = { planId, dayIndex }; touch(s, 'currentPlan'); }),
+      saveMadePlan: plan => set(s => {
+        for (const old of s.plans.filter(p => p.made)) tomb(s, 'plan:' + old.id);
+        s.plans = s.plans.filter(p => !p.made);
+        s.plans.push({ ...plan, updatedAt: Date.now() });
+        touch(s, 'plan:' + plan.id);
+        s.currentPlan = { planId: plan.id, dayIndex: 0 };
+        touch(s, 'currentPlan');
+      }),
+
+      saveMealPlan: plan => set(s => { s.mealPlan = plan; touch(s, 'mealPlan'); }),
+      replacePlanMeal: (day, index, meal) => set(s => {
+        const list = s.mealPlan?.days[day];
+        if (!list || !list[index]) return;
+        list[index] = meal;
+        s.mealPlan!.updatedAt = Date.now();
+        touch(s, 'mealPlan');
+      }),
 
       importAll: data => {
         const d = data as Partial<AppData>;

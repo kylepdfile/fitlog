@@ -1,7 +1,7 @@
 // How FitLog's data is cut into separate pieces ("records") for cloud sync.
 // Each piece has a key, e.g. 'workout:abc', 'food:xyz', 'day:2026-12-10', 'settings'.
 // Small pieces mean two devices can change different things at the same time without losing either change.
-import type { AppData, BodyWeightEntry, CurrentPlan, DayLog, Exercise, FoodItem, MyFood, MyMeal, Plan, Profile, Settings, Workout } from '@/store/types';
+import type { AppData, BodyWeightEntry, CurrentPlan, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, Profile, Settings, Workout } from '@/store/types';
 
 const emptyDay = (): DayLog => ({ waterMl: 0, steps: 0, food: [] });
 
@@ -26,6 +26,7 @@ export function allKeys(d: AppData): string[] {
   if (d.profile) keys.push('profile');
   for (const f of d.myFoods ?? []) keys.push('myfood:' + f.id);
   for (const m of d.myMeals ?? []) keys.push('mymeal:' + m.id);
+  if (d.mealPlan) keys.push('mealPlan');
   return keys;
 }
 
@@ -61,6 +62,8 @@ export function readKey(d: AppData, key: string): unknown {
       return d.myFoods?.find(f => f.id === id);
     case 'mymeal':
       return d.myMeals?.find(m => m.id === id);
+    case 'mealPlan':
+      return d.mealPlan ?? undefined;
     default:
       return undefined;
   }
@@ -143,6 +146,10 @@ export function applyKey(d: AppData, key: string, value: unknown) {
     case 'mymeal':
       d.myMeals = (d.myMeals ?? []).filter(m => m.id !== id);
       if (!gone && isObj(value) && Array.isArray(value.items)) d.myMeals.push({ ...(value as unknown as MyMeal), id });
+      return;
+    case 'mealPlan':
+      if (gone) d.mealPlan = null;
+      else if (isObj(value) && Array.isArray(value.days) && value.days.length === 7) d.mealPlan = value as unknown as MealPlan;
       return;
     default:
       // A key from a newer version of FitLog: nothing to do here.
