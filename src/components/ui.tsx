@@ -6,7 +6,6 @@ import {
   Animated,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
@@ -54,12 +54,14 @@ export function Screen({
           {right}
         </View>
       </View>
-      <ScrollView
+      {/* Scrolls the box you're typing in above the keyboard. */}
+      <KeyboardAwareScrollView
+        bottomOffset={space.xl}
         contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl + bottomPad + (resting ? 130 : 0) }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
         <View style={styles.content}>{children}</View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

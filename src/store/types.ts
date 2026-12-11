@@ -39,6 +39,8 @@ export interface Workout {
   name: string;
   start: number; // ms
   end?: number; // ms, set when finished
+  /** false while a new workout waits for "Start workout" (the clock starts then). Missing = started. */
+  started?: boolean;
   planId?: string;
   dayId?: string;
   entries: WorkoutEntry[];

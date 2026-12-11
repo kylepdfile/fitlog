@@ -21,8 +21,8 @@ type Row = [id: string, name: string, portion: string, g: number, kcal: number, 
 const ROWS: Row[] = [
   // Breakfast
   ['egg', 'Egg', '1 large egg', 50, 143, 12.6, 'bl', 'boiled egg|fried egg|scrambled egg|egg'],
-  ['toast', 'Toast (white bread)', '1 slice', 30, 265, 9, 'bls', 'white bread|toast|slice of bread|bread'],
-  ['brown-bread', 'Brown bread', '1 slice', 30, 247, 13, 'bls', 'brown bread|whole wheat bread|wholewheat bread'],
+  ['toast', 'White bread or toast', '1 slice', 30, 265, 9, 'bls', 'toast white bread|white bread toast|toasted white bread|white toast|white bread|toast|slice of bread|bread'],
+  ['brown-bread', 'Brown bread or toast', '1 slice', 30, 247, 13, 'bls', 'toast brown bread|brown bread toast|toasted brown bread|brown toast|toast whole wheat bread|brown bread|whole wheat bread|wholewheat bread'],
   ['oats', 'Oats porridge', '1 bowl', 240, 71, 2.5, 'b', 'oats|oatmeal|oat porridge|porridge'],
   ['pap', 'Maize meal (pap)', '1 plate', 250, 100, 2.3, 'bld', 'mielie pap|mieliepap|maize porridge|pap|putu'],
   ['cornflakes', 'Cornflakes', '1 bowl (30 g)', 30, 357, 7.5, 'b', 'cornflakes|corn flakes|cereal'],

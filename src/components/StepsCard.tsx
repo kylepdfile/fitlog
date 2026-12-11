@@ -7,7 +7,7 @@ import { Linking, Platform } from 'react-native';
 import { Big, Button, Card, CardTitle, Grow, IconButton, Meter, NumberInput, Row, toast, Txt } from '@/components/ui';
 import { HEALTH_CONNECT_STORE_URL, openHealthConnect, stepsSupport, type StepsSupport } from '@/health/steps';
 import { disableAutoSteps, enableAutoSteps, refreshSteps, useAutoSteps } from '@/health/useAutoSteps';
-import { deviceLocale } from '@/i18n';
+import i18n, { deviceLocale } from '@/i18n';
 import { fmtInt } from '@/lib/util';
 import { dayLog, useApp } from '@/store/useApp';
 import { useNow } from '@/timers/useTimers';
@@ -48,14 +48,14 @@ function AutoStatus() {
     return (
       <>
         <Txt small style={{ color: colors.critical, marginBottom: space.sm }}>{t('steps.lostPermission')}</Txt>
-        <Button small icon="steps" title={t('steps.allowAgain')} onPress={() => void turnOn(t)} />
+        <Button small icon="steps" title={t('steps.allowAgain')} onPress={() => void turnOn()} />
       </>
     );
   }
   return (
     <>
       <Txt muted small>
-        {busy && !lastRead ? t('steps.reading') : t('steps.fromPhone', { when: ago(t, lastRead, now) })}
+        {busy && !lastRead ? t('steps.reading') : t('steps.fromPhone', { when: ago(lastRead, now) })}
       </Txt>
       {lastRead !== null && bestDay === 0 && (
         <>
@@ -84,7 +84,7 @@ function ManualSteps({ support }: { support: StepsSupport | null }) {
     <>
       {canAuto && (
         <>
-          <Button icon="steps" title={t('steps.turnOn')} onPress={() => void turnOn(t, support)} style={{ marginBottom: space.xs }} />
+          <Button icon="steps" title={t('steps.turnOn')} onPress={() => void turnOn(support)} style={{ marginBottom: space.xs }} />
           <Txt muted small style={{ marginBottom: space.md }}>{t('steps.turnOnHint')}</Txt>
         </>
       )}
@@ -103,28 +103,29 @@ function ManualSteps({ support }: { support: StepsSupport | null }) {
   );
 }
 
-type T = ReturnType<typeof useTranslation>['t'];
+// Helpers outside components use i18n.t (passing the typed `t` around is too deep for TypeScript).
+const tr = i18n.t.bind(i18n);
 
-async function turnOn(t: T, support: StepsSupport | null = 'ready') {
+async function turnOn(support: StepsSupport | null = 'ready') {
   if (support === 'needsInstall' || support === 'needsUpdate') {
-    toast(support === 'needsUpdate' ? t('steps.needsUpdate') : t('steps.needsInstall'));
+    toast(support === 'needsUpdate' ? tr('steps.needsUpdate') : tr('steps.needsInstall'));
     void Linking.openURL(HEALTH_CONNECT_STORE_URL).catch(() => {});
     return;
   }
   try {
     const ok = await enableAutoSteps();
-    toast(ok ? t('steps.turnedOn') : t('steps.notAllowed'));
+    toast(ok ? tr('steps.turnedOn') : tr('steps.notAllowed'));
   } catch {
-    toast(t('steps.failed'));
+    toast(tr('steps.failed'));
   }
 }
 
-function ago(t: T, ms: number | null, now: number) {
-  if (ms === null) return t('steps.notYet');
+function ago(ms: number | null, now: number) {
+  if (ms === null) return tr('steps.notYet');
   const min = Math.floor((now - ms) / 60_000);
-  if (min < 1) return t('steps.justNow');
-  if (min < 60) return t('steps.minAgo', { count: min });
-  return t('steps.hoursAgo', { count: Math.floor(min / 60) });
+  if (min < 1) return tr('steps.justNow');
+  if (min < 60) return tr('steps.minAgo', { count: min });
+  return tr('steps.hoursAgo', { count: Math.floor(min / 60) });
 }
 
 /** Whether this device can count steps automatically (checked once per screen). */
@@ -157,7 +158,7 @@ export function StepsSettings() {
         {enabled ? (
           <Button small variant="ghost" title={t('steps.turnOff')} onPress={() => { disableAutoSteps(); toast(t('steps.turnedOff')); }} />
         ) : (
-          <Button small icon="steps" title={t('steps.turnOn')} onPress={() => void turnOn(t, support)} />
+          <Button small icon="steps" title={t('steps.turnOn')} onPress={() => void turnOn(support)} />
         )}
         {support === 'ready' && <Button small variant="ghost" icon="heart" title={t('steps.openHealthConnect')} onPress={openHealthConnect} />}
       </Row>

@@ -126,6 +126,8 @@ interface Actions {
   deleteCustomExercise: (id: string) => boolean;
   // workouts
   startWorkout: (name: string, entries: WorkoutEntry[], planId?: string, dayId?: string) => boolean;
+  /** "Start workout": the clock starts now. */
+  beginWorkout: () => void;
   renameActive: (name: string) => void;
   addEntry: (entry: WorkoutEntry) => void;
   removeEntry: (index: number) => void;
@@ -273,9 +275,14 @@ export const useApp = create<AppState>()(
       startWorkout: (name, entries, planId, dayId) => {
         if (get().active) return false;
         const now = Date.now();
-        set(s => { s.active = { id: uid(), name, start: now, planId, dayId, entries, updatedAt: now }; });
+        set(s => { s.active = { id: uid(), name, start: now, started: false, planId, dayId, entries, updatedAt: now }; });
         return true;
       },
+      beginWorkout: () => set(s => {
+        if (!s.active || s.active.started !== false) return;
+        s.active.start = Date.now();
+        s.active.started = true;
+      }),
       renameActive: name => set(s => { if (s.active) s.active.name = name; }),
       addEntry: entry => set(s => { s.active?.entries.push(entry); }),
       removeEntry: index => set(s => { s.active?.entries.splice(index, 1); }),
@@ -290,6 +297,11 @@ export const useApp = create<AppState>()(
         if (e && e.sets.length > 1) e.sets.pop();
       }),
       updateSet: (ei, si, patch) => set(s => {
+        // Ticking off a set before tapping "Start workout" starts the clock too.
+        if (patch.done && s.active?.started === false) {
+          s.active.start = Date.now();
+          s.active.started = true;
+        }
         const st = s.active?.entries[ei]?.sets[si];
         if (st) Object.assign(st, patch);
       }),
@@ -315,6 +327,7 @@ export const useApp = create<AppState>()(
         set(s => {
           const w = s.active!;
           w.end = Date.now();
+          delete w.started;
           w.updatedAt = w.end;
           w.entries = w.entries.map(e => ({ ...e, sets: e.sets.filter(x => x.done) })).filter(e => e.sets.length);
           s.workouts.push(w);

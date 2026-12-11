@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Choice, Chips, QuestionBox } from '@/components/Choice';
@@ -114,14 +115,14 @@ export default function Welcome() {
         />
       ) : (
         <>
-          <ScrollView contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled">
             <View style={st.inner}>
               {step === 0 && <GoalStep a={a} set={set} />}
               {step === 1 && <AboutStep a={a} set={set} weightUnit={weightUnit} />}
               {step === 2 && <TrainStep a={a} set={set} />}
               {step === 3 && <EatStep a={a} set={set} />}
             </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
           <View style={[st.bottom, { paddingBottom: insets.bottom + space.lg }]}>
             <Button title={step === STEPS - 1 ? t('welcome.build') : t('welcome.next')} onPress={next} style={st.bigBtn} />
           </View>

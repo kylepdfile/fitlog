@@ -187,9 +187,12 @@ function ActiveWorkout({ w }: { w: Workout }) {
   const setSetting = useApp(s => s.setSetting);
   const custom = useApp(s => s.customExercises);
   const stopRest = useTimers(s => s.stopRest);
+  const begin = useApp(s => s.beginWorkout);
   const now = useNow(true, 1000);
   const done = w.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
   const ready = readyNotTicked(w, custom);
+  const notStarted = w.started === false;
+  const hoursIn = notStarted ? 0 : Math.floor((now - w.start) / 3_600_000);
 
   const onFinish = () => {
     // Read fresh: "Yes, save my workout" ticks sets off just before this runs.
@@ -221,9 +224,32 @@ function ActiveWorkout({ w }: { w: Workout }) {
         <Grow>
           <Input value={w.name} onChangeText={rename} accessibilityLabel={t('workout.defaultName')} style={{ fontWeight: '700', fontSize: font.title }} />
         </Grow>
-        <Txt style={{ fontVariant: ['tabular-nums'], color: colors.onPhoto, ...photoTextShadow }}>{clock((now - w.start) / 1000)}</Txt>
+        <Txt style={{ fontVariant: ['tabular-nums'], color: colors.onPhoto, ...photoTextShadow }}>
+          {notStarted ? t('workout.notStarted') : clock((now - w.start) / 1000)}
+        </Txt>
       </Row>
-      {w.entries.length > 0 && (
+      {notStarted && (
+        <Card>
+          <CardTitle icon="play">{t('workout.readyTitle')}</CardTitle>
+          <Txt muted style={{ marginBottom: space.md }}>
+            {w.entries.length ? t('workout.readyHint') : t('workout.readyHintEmpty')}
+          </Txt>
+          <Button icon="play" title={t('workout.startNow')} onPress={begin} style={{ minHeight: 60 }} />
+        </Card>
+      )}
+      {hoursIn >= 3 && (
+        <Card>
+          <CardTitle icon="timer">{t('workout.forgotTitle')}</CardTitle>
+          <Txt muted style={{ marginBottom: space.md }}>
+            {t('workout.forgotHint', { count: hoursIn })}
+          </Txt>
+          <Row>
+            {done > 0 && <Button title={t('workout.forgotSave')} onPress={onFinish} style={{ flex: 1 }} />}
+            <Button variant="ghost" title={t('workout.forgotDelete')} onPress={onCancel} style={{ flex: 1 }} />
+          </Row>
+        </Card>
+      )}
+      {w.entries.length > 0 && !notStarted && (
         <Segmented<'focus' | 'list'>
           value={view}
           onChange={v => setSetting('workoutView', v)}
@@ -238,13 +264,13 @@ function ActiveWorkout({ w }: { w: Workout }) {
           <Empty>{t('workout.noExercises')}</Empty>
         </Card>
       )}
-      {view === 'focus' && w.entries.length > 0 ? (
+      {view === 'focus' && w.entries.length > 0 && !notStarted ? (
         <WorkoutFocus w={w} onSave={onFinish} />
       ) : (
         w.entries.map((e, i) => <EntryCard key={e.id} entry={e} ei={i} />)
       )}
       <Button variant="ghost" icon="add" title={t('workout.addExercise')} onPress={() => setPicking(true)} style={{ marginBottom: space.md }} />
-      {ready > 0 && (
+      {ready > 0 && !notStarted && (
         <Card>
           <CardTitle icon="check">{t('workout.planned')}</CardTitle>
           <Txt muted style={{ marginBottom: space.md }}>
@@ -269,6 +295,8 @@ function PlanDayPicker({ visible, onClose }: { visible: boolean; onClose: () => 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const plans = useApp(s => s.plans);
+  const custom = useApp(s => s.customExercises);
+  const exName = useExName();
   const { startPlanDay } = useStartWorkout();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -281,6 +309,9 @@ function PlanDayPicker({ visible, onClose }: { visible: boolean; onClose: () => 
             <IconButton icon="close" label={t('common.close')} onPress={onClose} />
           </Row>
           <ScrollView>
+            <Txt muted small style={{ marginBottom: space.sm }}>
+              {t('plans.pickIntro')}
+            </Txt>
             {plans.length === 0 && <Empty>{t('plans.noPlans')}</Empty>}
             {plans.map(p => (
               <View key={p.id}>
@@ -298,10 +329,10 @@ function PlanDayPicker({ visible, onClose }: { visible: boolean; onClose: () => 
                       style={({ pressed }) => [st.pickRow, pressed && { backgroundColor: colors.surface2 }]}>
                       <Grow>
                         <Txt bold>{d.name}</Txt>
+                        <Txt muted small numberOfLines={2}>
+                          {d.items.map(it => exName(findExercise(it.exerciseId, custom))).join(', ')}
+                        </Txt>
                       </Grow>
-                      <Txt muted small>
-                        {t('common.exercise', { count: d.items.length })}
-                      </Txt>
                       <Icon name="chevron" size={18} color={colors.text2} />
                     </Pressable>
                   ))}

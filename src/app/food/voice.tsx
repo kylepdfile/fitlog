@@ -139,7 +139,8 @@ export default function VoiceFood() {
   };
 
   const total = items?.reduce((a, f) => a + f.kcal, 0) ?? 0;
-  const portionText = (f: Found) => (f.count === 1 ? f.portion : `${f.count} × ${f.portion}`);
+  // "1 large egg" eaten 3 times reads "3 × large egg".
+  const portionText = (f: Found) => (f.count === 1 ? f.portion : `${f.count} × ${f.portion.replace(/^1 /, '')}`);
 
   return (
     <Screen title={t('food.voice.title')} back>

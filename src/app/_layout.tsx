@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { BadgeEngine } from '@/badges/BadgeEngine';
 import { ToastHost } from '@/components/ui';
@@ -34,6 +35,7 @@ export default function RootLayout() {
   if (!hydrated) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   return (
+    <KeyboardProvider preload={false}>
     <ThemeProvider value={theme}>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -52,5 +54,6 @@ export default function RootLayout() {
       <BadgeEngine />
       <ToastHost />
     </ThemeProvider>
+    </KeyboardProvider>
   );
 }

@@ -43,7 +43,7 @@ function Stepper({ label, value, onChange, step, decimal }: { label: string; val
 }
 
 /** Big round rest countdown with −15 s, +15 s and Skip. */
-function RestPanel() {
+function RestPanel({ overText }: { overText: string }) {
   const { t } = useTranslation();
   const rest = useTimers(s => s.rest);
   const addRest = useTimers(s => s.addRest);
@@ -68,7 +68,7 @@ function RestPanel() {
             cx={size / 2}
             cy={size / 2}
             r={r}
-            stroke={over ? colors.good : colors.accent}
+            stroke={colors.accent}
             strokeWidth={stroke}
             fill="none"
             strokeLinecap="round"
@@ -77,14 +77,18 @@ function RestPanel() {
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         </Svg>
-        <Text style={st.restLabel}>{t('workout.resting')}</Text>
-        <Text style={[st.restTime, over && { color: colors.good }]}>{over ? t('timer.go') : clock(left)}</Text>
+        {over ? (
+          <Text style={st.restOver} numberOfLines={2} adjustsFontSizeToFit>
+            {overText}
+          </Text>
+        ) : (
+          <>
+            <Text style={st.restLabel}>{t('workout.resting')}</Text>
+            <Text style={st.restTime}>{clock(left)}</Text>
+          </>
+        )}
       </View>
-      {over ? (
-        <Txt bold style={{ color: colors.good, marginTop: space.sm }}>
-          {t('workout.restGo')}
-        </Txt>
-      ) : (
+      {!over && (
         <Row style={{ marginTop: space.md }}>
           <Button variant="ghost" title="−15s" label={`${t('workout.resting')} −15 ${t('common.sec')}`} onPress={() => addRest(-15)} />
           <Button variant="ghost" title="+15s" label={`${t('workout.resting')} +15 ${t('common.sec')}`} onPress={() => addRest(15)} />
@@ -216,7 +220,7 @@ export function WorkoutFocus({ w, onSave }: { w: Workout; onSave: () => void }) 
 
   return (
     <>
-      <RestPanel />
+      <RestPanel overText={si === 0 ? t('workout.restOverExercise') : t('workout.restOverSet')} />
       <Card>
         <Txt muted small>
           {t('workout.where', { e: exIndex + 1, te: w.entries.length, s: si + 1, ts: entry.sets.length })}
@@ -260,5 +264,6 @@ const st = StyleSheet.create({
   doneBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 72, borderRadius: radius.xl, backgroundColor: colors.accent, marginTop: space.sm },
   doneText: { color: colors.accentInk, fontSize: 24, fontWeight: '800' },
   restLabel: { color: colors.text2, fontSize: font.small, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  restOver: { color: colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center', maxWidth: 140 },
   restTime: { color: colors.text, fontSize: 48, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

@@ -32,6 +32,17 @@ function WorkoutCard() {
   const plan = plans.find(p => p.id === currentPlan?.planId);
   const next = plan?.days[Math.min(currentPlan?.dayIndex ?? 0, plan.days.length - 1)];
 
+  if (active?.started === false) {
+    return (
+      <Card>
+        <CardTitle icon="workout">{t('today.readyTitle')}</CardTitle>
+        <Txt muted style={{ marginBottom: space.md }}>
+          {t('today.readyText', { name: active.name })}
+        </Txt>
+        <Button title={t('today.goToWorkout')} onPress={() => router.navigate('/(tabs)/workout')} />
+      </Card>
+    );
+  }
   if (active) {
     return (
       <Card>
