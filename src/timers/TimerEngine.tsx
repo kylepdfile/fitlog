@@ -3,7 +3,7 @@
 import { setAudioModeAsync, useAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { cancelRestAlert, scheduleRestAlert } from './restAlert';
@@ -39,9 +39,16 @@ export function TimerEngine() {
   const restEnd = useTimers(s => (s.rest.finishedAt ? 0 : s.rest.endAt));
 
   // Buzz in the pocket when the rest is over (moves along with −15 s / +15 s, gone when skipped).
+  // A rest that simply ran out keeps its alert: the phone may still be about to show it.
+  const alertFor = useRef(0);
   useEffect(() => {
-    if (restEnd > Date.now()) void scheduleRestAlert(restEnd);
-    else if (!restEnd) void cancelRestAlert();
+    if (restEnd > Date.now()) {
+      alertFor.current = restEnd;
+      void scheduleRestAlert(restEnd);
+    } else if (!restEnd && alertFor.current > Date.now() + 1500) {
+      alertFor.current = 0;
+      void cancelRestAlert(); // skipped or stopped early
+    }
   }, [restEnd]);
 
   useEffect(() => {

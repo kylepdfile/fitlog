@@ -129,6 +129,7 @@ const en = {
     plannedHint: 'Didn’t tick every set? If you did them like they’re filled in, save it all in one tap.',
     plannedYes: 'Yes, save my workout',
     pocketHint: 'Put your phone away while you rest. It buzzes when it’s time for the next set.',
+    buzzOnTime: 'Make the buzz right on time',
     restOverTitle: 'Rest is over',
     restOverBody: 'Time for your next set 💪',
     restChannel: 'Rest timer',

@@ -8,6 +8,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { useExName, useSetText, useUnits } from '@/lib/names';
+import { askOnTimePermission } from '@/reminders/schedule';
+import { useReminders } from '@/reminders/useReminders';
 import { clock, kmTo, LB_PER_KG, toKg, toKm } from '@/lib/util';
 import type { Exercise, Workout, WorkoutSet } from '@/store/types';
 import { findExercise, lastSetsFor, useApp } from '@/store/useApp';
@@ -47,6 +49,8 @@ function RestPanel() {
   const addRest = useTimers(s => s.addRest);
   const stopRest = useTimers(s => s.stopRest);
   const now = useNow(rest.endAt > 0, 250);
+  // Android may hold the pocket buzz back up to a minute unless "Alarms & reminders" is allowed.
+  const late = useReminders(s => !s.onTime) && Platform.OS === 'android';
   if (!rest.endAt) return null;
   const left = Math.max(0, (rest.endAt - now) / 1000);
   const over = left <= 0;
@@ -90,6 +94,9 @@ function RestPanel() {
       <Txt muted small style={{ textAlign: 'center', marginTop: space.md }}>
         {t('workout.pocketHint')}
       </Txt>
+      {late && (
+        <Button small variant="ghost" icon="timer" title={t('workout.buzzOnTime')} onPress={() => void askOnTimePermission()} style={{ marginTop: space.sm }} />
+      )}
     </Card>
   );
 }

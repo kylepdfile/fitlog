@@ -42,6 +42,7 @@ export async function scheduleRestAlert(endAt: number) {
     if (secs < 2) return cancelRestAlert();
     if (Platform.OS === 'android' && !channelReady) await makeChannel();
     if (!(await allowed())) return;
+    await Notifications.dismissNotificationAsync(REST_ALERT_ID).catch(() => {}); // last rest's alert, still in the list
     await Notifications.scheduleNotificationAsync({
       identifier: REST_ALERT_ID,
       content: { title: i18n.t('workout.restOverTitle'), body: i18n.t('workout.restOverBody'), data: { url: '/workout' }, color: colors.accent },
