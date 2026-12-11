@@ -6,6 +6,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { cancelRestAlert, scheduleRestAlert } from './restAlert';
 import { useTimers, type TimerSound } from './useTimers';
 
 function KeepAwake() {
@@ -35,6 +36,13 @@ export function TimerEngine() {
   const rest = useAudioPlayer(require('../../assets/sounds/rest.wav'));
   const done = useAudioPlayer(require('../../assets/sounds/done.wav'));
   const active = useTimers(s => s.rest.endAt > 0 || s.interval.running);
+  const restEnd = useTimers(s => (s.rest.finishedAt ? 0 : s.rest.endAt));
+
+  // Buzz in the pocket when the rest is over (moves along with −15 s / +15 s, gone when skipped).
+  useEffect(() => {
+    if (restEnd > Date.now()) void scheduleRestAlert(restEnd);
+    else if (!restEnd) void cancelRestAlert();
+  }, [restEnd]);
 
   useEffect(() => {
     // Beeps mix with the user's music instead of stopping it.

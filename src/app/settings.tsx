@@ -106,9 +106,22 @@ export default function Settings() {
     }
   };
 
+  const hasProfile = useApp(s => !!s.profile);
   return (
     <Screen title={t('tabs.settings')} back>
       <AccountCard />
+
+      <Card>
+        <CardTitle icon="trendDown">{t('settings.myPlan')}</CardTitle>
+        <Txt muted style={{ marginBottom: space.md }}>
+          {hasProfile ? t('settings.myPlanHint') : t('settings.myPlanNone')}
+        </Txt>
+        <Button
+          title={hasProfile ? t('settings.seePlan') : t('settings.makePlan')}
+          icon={hasProfile ? 'chevron' : 'star'}
+          onPress={() => router.push(hasProfile ? { pathname: '/welcome', params: { show: 'plan' } } : '/welcome')}
+        />
+      </Card>
 
       <Card>
         <CardTitle>{t('settings.goals')}</CardTitle>
@@ -173,6 +186,35 @@ export default function Settings() {
           onChange={v => setSetting('language', v)}
           options={[{ value: 'auto', label: t('settings.languageAuto') }, ...LANGUAGES.map(l => ({ value: l.code, label: l.name }))]}
         />
+      </Card>
+
+      <Card>
+        <CardTitle>{t('settings.look')}</CardTitle>
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.photos')}
+        </Txt>
+        <Segmented<'on' | 'off'>
+          value={settings.photoBackgrounds === false ? 'off' : 'on'}
+          onChange={v => setSetting('photoBackgrounds', v === 'on')}
+          options={[
+            { value: 'on', label: t('settings.photosOn') },
+            { value: 'off', label: t('settings.photosOff') },
+          ]}
+        />
+        <Txt muted small style={{ marginBottom: space.xs }}>
+          {t('settings.workoutView')}
+        </Txt>
+        <Segmented<'focus' | 'list'>
+          value={settings.workoutView ?? 'focus'}
+          onChange={v => setSetting('workoutView', v)}
+          options={[
+            { value: 'focus', label: t('workout.view.focus') },
+            { value: 'list', label: t('workout.view.list') },
+          ]}
+        />
+        <Txt muted small>
+          {t('settings.photoCredits')}
+        </Txt>
       </Card>
 
       <Card>

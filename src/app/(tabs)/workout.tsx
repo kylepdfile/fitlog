@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { Icon } from '@/components/Icon';
-import { Button, Card, CardTitle, confirm, Empty, Grow, IconButton, Input, NumberInput, Row, Screen, SectionTitle, toast, Txt } from '@/components/ui';
+import { Button, Card, CardTitle, confirm, Empty, Grow, IconButton, Input, NumberInput, Row, Screen, SectionTitle, Segmented, toast, Txt } from '@/components/ui';
+import { WorkoutFocus } from '@/components/WorkoutFocus';
 import { deviceLocale } from '@/i18n';
 import { useExName, useSetText, useUnits } from '@/lib/names';
 import { clock, compact, kgTo, kmTo, LB_PER_KG, shortDate, toKg, toKm } from '@/lib/util';
@@ -15,7 +16,7 @@ import { countNewBests } from '@/store/stats';
 import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '@/store/types';
 import { findExercise, lastSetsFor, useApp, workoutVolume } from '@/store/useApp';
 import { useNow, useTimers } from '@/timers/useTimers';
-import { colors, font, radius, space } from '@/theme';
+import { colors, font, photoTextShadow, radius, space } from '@/theme';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -167,6 +168,13 @@ function EntryCard({ entry, ei }: { entry: WorkoutEntry; ei: number }) {
   );
 }
 
+/** Sets that have numbers filled in but aren't ticked off yet. */
+const readyNotTicked = (w: Workout, custom: Exercise[]) =>
+  w.entries.reduce((n, e) => {
+    const kind = findExercise(e.exerciseId, custom).kind;
+    return n + e.sets.filter(s => !s.done && (kind === 'time' ? !!s.seconds : kind === 'cardio' ? !!(s.distance || s.seconds) : !!s.reps)).length;
+  }, 0);
+
 function ActiveWorkout({ w }: { w: Workout }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
@@ -174,20 +182,32 @@ function ActiveWorkout({ w }: { w: Workout }) {
   const addEntry = useApp(s => s.addEntry);
   const finish = useApp(s => s.finishWorkout);
   const cancel = useApp(s => s.cancelWorkout);
+  const markAllDone = useApp(s => s.markAllDone);
+  const view = useApp(s => s.settings.workoutView) ?? 'focus';
+  const setSetting = useApp(s => s.setSetting);
+  const custom = useApp(s => s.customExercises);
   const stopRest = useTimers(s => s.stopRest);
   const now = useNow(true, 1000);
   const done = w.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
+  const ready = readyNotTicked(w, custom);
 
   const onFinish = () => {
-    const { workouts, customExercises } = useApp.getState();
-    if (!done) return toast(t('workout.nothingDone'));
+    // Read fresh: "Yes, save my workout" ticks sets off just before this runs.
+    const { workouts, customExercises, active } = useApp.getState();
+    if (!active) return;
+    const doneNow = active.entries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
+    if (!doneNow) return toast(t('workout.nothingDone'));
     const kindOf = (id: string) => findExercise(id, customExercises).kind;
-    const newBests = countNewBests(workouts, w, kindOf);
+    const newBests = countNewBests(workouts, active, kindOf);
     const res = finish(newBests);
     if (!res) return;
     stopRest();
     const sets = t('common.set', { count: res.sets });
     toast(res.newBests ? t('workout.savedBests', { count: res.newBests, sets }) : t('workout.saved', { sets }));
+  };
+  const asPlanned = () => {
+    markAllDone();
+    onFinish();
   };
   const onCancel = async () => {
     if (!(await confirm(t('workout.cancelConfirm'), t('workout.cancelWorkout'), t('common.no')))) return;
@@ -201,20 +221,39 @@ function ActiveWorkout({ w }: { w: Workout }) {
         <Grow>
           <Input value={w.name} onChangeText={rename} accessibilityLabel={t('workout.defaultName')} style={{ fontWeight: '700', fontSize: font.title }} />
         </Grow>
-        <Txt muted style={{ fontVariant: ['tabular-nums'] }}>
-          {clock((now - w.start) / 1000)}
-        </Txt>
+        <Txt style={{ fontVariant: ['tabular-nums'], color: colors.onPhoto, ...photoTextShadow }}>{clock((now - w.start) / 1000)}</Txt>
       </Row>
+      {w.entries.length > 0 && (
+        <Segmented<'focus' | 'list'>
+          value={view}
+          onChange={v => setSetting('workoutView', v)}
+          options={[
+            { value: 'focus', label: t('workout.view.focus') },
+            { value: 'list', label: t('workout.view.list') },
+          ]}
+        />
+      )}
       {w.entries.length === 0 && (
         <Card>
           <Empty>{t('workout.noExercises')}</Empty>
         </Card>
       )}
-      {w.entries.map((e, i) => (
-        <EntryCard key={e.id} entry={e} ei={i} />
-      ))}
+      {view === 'focus' && w.entries.length > 0 ? (
+        <WorkoutFocus w={w} onSave={onFinish} />
+      ) : (
+        w.entries.map((e, i) => <EntryCard key={e.id} entry={e} ei={i} />)
+      )}
       <Button variant="ghost" icon="add" title={t('workout.addExercise')} onPress={() => setPicking(true)} style={{ marginBottom: space.md }} />
-      <Button title={t('workout.finish', { sets: t('common.set', { count: done }) })} onPress={onFinish} style={{ marginBottom: space.sm }} />
+      {ready > 0 && (
+        <Card>
+          <CardTitle icon="check">{t('workout.planned')}</CardTitle>
+          <Txt muted style={{ marginBottom: space.md }}>
+            {t('workout.plannedHint')}
+          </Txt>
+          <Button icon="check" title={t('workout.plannedYes')} onPress={asPlanned} />
+        </Card>
+      )}
+      {done > 0 && <Button variant="ghost" title={t('workout.finish', { sets: t('common.set', { count: done }) })} onPress={onFinish} style={{ marginBottom: space.sm }} />}
       <Button variant="danger" title={t('workout.cancelWorkout')} onPress={onCancel} />
       <ExercisePicker
         visible={picking}
@@ -365,7 +404,11 @@ function StartAndHistory() {
 export default function WorkoutScreen() {
   const { t } = useTranslation();
   const active = useApp(s => s.active);
-  return <Screen title={t('tabs.workout')}>{active ? <ActiveWorkout w={active} /> : <StartAndHistory />}</Screen>;
+  return (
+    <Screen title={t('tabs.workout')} gym>
+      {active ? <ActiveWorkout w={active} /> : <StartAndHistory />}
+    </Screen>
+  );
 }
 
 const st = StyleSheet.create({

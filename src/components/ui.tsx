@@ -19,7 +19,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
-import { colors, font, maxWidth, radius, space } from '@/theme';
+import { PhotoBackground } from '@/look/backgrounds';
+import { colors, font, maxWidth, photoTextShadow, radius, space } from '@/theme';
 import { useTimers } from '@/timers/useTimers';
 import { Icon, type IconName } from './Icon';
 
@@ -30,17 +31,20 @@ export function Screen({
   back,
   children,
   bottomPad = 0,
+  gym,
 }: {
   title: string;
   right?: ReactNode;
   back?: boolean;
   children: ReactNode;
   bottomPad?: number;
+  gym?: boolean; // show a gym photo behind the page instead of the time-of-day photo
 }) {
   const insets = useSafeAreaInsets();
   const resting = useTimers(s => s.rest.endAt > 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <PhotoBackground gym={gym} />
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.headerInner}>
           {back && <IconButton icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
@@ -325,16 +329,16 @@ export function confirm(message: string, yes = 'OK', no = 'Cancel'): Promise<boo
 }
 
 export const styles = StyleSheet.create({
-  header: { backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingBottom: space.sm },
+  header: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   headerInner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth, alignSelf: 'center', minHeight: 44 },
-  h1: { color: colors.text, fontSize: font.h1, fontWeight: '800', flex: 1 },
+  h1: { color: colors.text, fontSize: font.h1, fontWeight: '800', flex: 1, ...photoTextShadow },
   h2: { color: colors.text, fontSize: font.title, fontWeight: '700', flex: 1 },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.xs },
   content: { width: '100%', maxWidth, alignSelf: 'center' },
   txt: { color: colors.text, fontSize: font.body },
   big: { color: colors.text, fontSize: font.big, fontWeight: '700' },
-  section: { color: colors.text2, fontSize: font.small - 1, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: space.lg, marginBottom: space.sm, marginLeft: space.xs },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md },
+  section: { color: colors.onPhoto, fontSize: font.small - 1, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: space.lg, marginBottom: space.sm, marginLeft: space.xs, ...photoTextShadow },
+  card: { backgroundColor: colors.glass, borderColor: colors.glassLine, borderWidth: 1, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btn: { minHeight: 46, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   btnSmall: { minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.sm },

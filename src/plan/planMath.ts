@@ -1,0 +1,107 @@
+// Works out a personal plan from the welcome answers: how much to eat, how much to train,
+// and roughly when the goal weight could be reached. It's all maths on the phone (no paid
+// service), using well-known formulas:
+//  - Mifflin–St Jeor for the energy the body uses at rest,
+//  - a standard activity multiplier for training days,
+//  - about 7,700 kcal per kg of body weight.
+// Safety rules: never plan below a minimum amount of food, never cut more than 25% of what the
+// body needs, never cut food for people under 18, and only use safe weekly paces.
+import type { Pace, Profile, TrainDays } from '@/store/types';
+
+const KCAL_PER_KG = 7700;
+
+/** Energy used at rest (kcal a day). "Rather not say" uses the middle of the two formulas. */
+export function restingKcal(p: Pick<Profile, 'weightKg' | 'heightCm' | 'age' | 'sex'>) {
+  const base = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age;
+  return base + (p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78);
+}
+
+const ACTIVITY: Record<TrainDays, number> = { low: 1.375, mid: 1.55, high: 1.725 };
+export const WORKOUTS_A_WEEK: Record<TrainDays, number> = { low: 2, mid: 3, high: 5 };
+
+/** Weekly change in kg for each pace (losing weight, or gaining for muscle). */
+const LOSE_PER_WEEK: Record<Pace, number> = { easy: 0.25, steady: 0.5, faster: 0.75 };
+const GAIN_PER_WEEK: Record<Pace, number> = { easy: 0.1, steady: 0.25, faster: 0.35 };
+
+/** The least food a plan will ever suggest (kcal a day). */
+function minimumKcal(p: Profile, resting: number) {
+  const floor = p.sex === 'male' ? 1500 : p.sex === 'female' ? 1200 : 1350;
+  return Math.max(floor, Math.round(resting));
+}
+
+export interface PersonalPlan {
+  kcal: number; // food a day
+  proteinG: number;
+  steps: number;
+  workoutsPerWeek: number;
+  minutes: number;
+  /** kg a week (negative = losing). 0 when the goal is to stay the same. */
+  perWeek: number;
+  /** When the goal weight could be reached (ms), or undefined when there's no weight goal to count towards. */
+  goalDate?: number;
+  /** True when the plan was made gentler for safety (young age, or the pace was too fast). */
+  softened: boolean;
+}
+
+export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
+  const resting = restingKcal(p);
+  const needs = resting * ACTIVITY[p.days];
+  const young = p.age < 18;
+  let kcal = needs;
+  let perWeek = 0;
+  let softened = false;
+
+  const wantsLess = p.goal === 'lose' || (p.goalKg !== undefined && p.goalKg < p.weightKg && p.goal !== 'muscle');
+  const wantsMore = p.goal === 'muscle';
+
+  if (wantsLess && !young) {
+    // People who already eat less than they need start at the easy pace.
+    const pace: Pace = p.eating === 'less' ? 'easy' : p.pace;
+    let cut = (LOSE_PER_WEEK[pace] * KCAL_PER_KG) / 7;
+    const maxCut = needs * 0.25;
+    if (cut > maxCut) { cut = maxCut; softened = true; }
+    kcal = needs - cut;
+    const min = minimumKcal(p, resting);
+    if (kcal < min) { kcal = Math.min(needs, min); softened = true; }
+    perWeek = -((needs - kcal) * 7) / KCAL_PER_KG;
+    if (pace !== p.pace) softened = true;
+  } else if (wantsMore) {
+    const gain = GAIN_PER_WEEK[p.pace];
+    kcal = needs + (gain * KCAL_PER_KG) / 7;
+    perWeek = gain;
+  } else if (wantsLess && young) {
+    softened = true; // still growing: no cutting food, just healthy habits
+  }
+
+  // Protein: about 1.6 g per kg (of the goal weight when losing), rounded to 5 g.
+  const proteinBase = wantsLess && p.goalKg ? Math.max(p.goalKg, p.weightKg * 0.85) : p.weightKg;
+  const proteinG = Math.round((proteinBase * 1.6) / 5) * 5;
+
+  let goalDate: number | undefined;
+  if (p.goalKg !== undefined && perWeek !== 0) {
+    const diff = p.goalKg - p.weightKg;
+    if (Math.sign(diff) === Math.sign(perWeek) && Math.abs(diff) >= 0.5) {
+      const weeks = Math.abs(diff / perWeek);
+      goalDate = from + Math.round(weeks * 7) * 86_400_000;
+    }
+  }
+
+  return {
+    kcal: Math.round(kcal / 10) * 10,
+    proteinG,
+    steps: p.goal === 'fit' ? 10_000 : 8_000,
+    workoutsPerWeek: WORKOUTS_A_WEEK[p.days],
+    minutes: p.minutes,
+    perWeek: Math.round(perWeek * 100) / 100,
+    goalDate,
+    softened,
+  };
+}
+
+/** Which starter workout plan fits the answers (a key from PLAN_TEMPLATES). */
+export function starterPlanKey(p: Profile): string {
+  if (p.place === 'homeNone' || p.place === 'outside') return 'home-no-equipment';
+  if (p.days === 'high') return 'push-pull-legs';
+  if (p.days === 'mid' && p.goal === 'muscle') return 'upper-lower';
+  return 'beginner-full-body';
+}

@@ -17,7 +17,13 @@ export const colors = {
   goodInk: '#0b1a0c',
   critical: '#eb6263',
   tooltip: '#0b0c0f',
+  glass: 'rgba(17,19,24,0.7)', // see-through cards on top of the background photo
+  glassLine: 'rgba(255,255,255,0.12)',
+  onPhoto: 'rgba(255,255,255,0.86)', // soft text straight on the photo (section titles, dates)
 } as const;
+
+/** A soft shadow behind text that sits straight on the photo, so it stays readable on bright skies. */
+export const photoTextShadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 10, md: 12, lg: 14, xl: 18, pill: 999 } as const;

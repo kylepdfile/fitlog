@@ -1,7 +1,7 @@
 // How FitLog's data is cut into separate pieces ("records") for cloud sync.
 // Each piece has a key, e.g. 'workout:abc', 'food:xyz', 'day:2026-12-10', 'settings'.
 // Small pieces mean two devices can change different things at the same time without losing either change.
-import type { AppData, BodyWeightEntry, CurrentPlan, DayLog, Exercise, FoodItem, Plan, Settings, Workout } from '@/store/types';
+import type { AppData, BodyWeightEntry, CurrentPlan, DayLog, Exercise, FoodItem, MyFood, MyMeal, Plan, Profile, Settings, Workout } from '@/store/types';
 
 const emptyDay = (): DayLog => ({ waterMl: 0, steps: 0, food: [] });
 
@@ -23,6 +23,9 @@ export function allKeys(d: AppData): string[] {
     for (const f of day.food) keys.push('food:' + f.id);
   }
   for (const b of d.bodyWeight) keys.push('bw:' + b.date);
+  if (d.profile) keys.push('profile');
+  for (const f of d.myFoods ?? []) keys.push('myfood:' + f.id);
+  for (const m of d.myMeals ?? []) keys.push('mymeal:' + m.id);
   return keys;
 }
 
@@ -52,6 +55,12 @@ export function readKey(d: AppData, key: string): unknown {
       return undefined;
     case 'bw':
       return d.bodyWeight.find(b => b.date === id);
+    case 'profile':
+      return d.profile ?? undefined;
+    case 'myfood':
+      return d.myFoods?.find(f => f.id === id);
+    case 'mymeal':
+      return d.myMeals?.find(m => m.id === id);
     default:
       return undefined;
   }
@@ -122,6 +131,18 @@ export function applyKey(d: AppData, key: string, value: unknown) {
         d.bodyWeight.push({ ...(value as unknown as BodyWeightEntry), date: id });
         d.bodyWeight.sort((a, b) => a.date.localeCompare(b.date));
       }
+      return;
+    case 'profile':
+      if (gone) d.profile = null;
+      else if (isObj(value) && typeof value.weightKg === 'number') d.profile = value as unknown as Profile;
+      return;
+    case 'myfood':
+      d.myFoods = (d.myFoods ?? []).filter(f => f.id !== id);
+      if (!gone && isObj(value) && typeof value.kcal === 'number') d.myFoods.push({ ...(value as unknown as MyFood), id });
+      return;
+    case 'mymeal':
+      d.myMeals = (d.myMeals ?? []).filter(m => m.id !== id);
+      if (!gone && isObj(value) && Array.isArray(value.items)) d.myMeals.push({ ...(value as unknown as MyMeal), id });
       return;
     default:
       // A key from a newer version of FitLog: nothing to do here.

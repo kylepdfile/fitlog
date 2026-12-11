@@ -1,6 +1,6 @@
 // TODAY: streak & badges, workout card, water, steps, food and body weight.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -15,7 +15,7 @@ import { useStartWorkout } from '@/lib/workouts';
 import type { Meal } from '@/store/types';
 import { dayLog, useApp } from '@/store/useApp';
 import { useNow } from '@/timers/useTimers';
-import { colors, space } from '@/theme';
+import { colors, photoTextShadow, space } from '@/theme';
 
 
 function WorkoutCard() {
@@ -153,11 +153,10 @@ function FoodCard() {
       <Segmented<Meal> value={meal} onChange={setMeal} options={MEALS.map(m => ({ value: m, label: t(`today.meals.${m}`) }))} />
       <Row style={{ marginBottom: space.md }}>
         <Grow>
-          <Button icon="search" title={t('food.searchFood')} onPress={() => router.push({ pathname: '/food/search', params: { meal } })} />
+          <Button icon="add" title={t('food.searchTitle')} onPress={() => router.push({ pathname: '/food/search', params: { meal } })} />
         </Grow>
-        <Grow>
-          <Button variant="ghost" icon="barcode" title={t('food.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { meal } })} />
-        </Grow>
+        <Button variant="ghost" icon="mic" title="" label={t('food.voiceButton')} onPress={() => router.push({ pathname: '/food/voice', params: { meal } })} />
+        <Button variant="ghost" icon="barcode" title="" label={t('food.scan')} onPress={() => router.push({ pathname: '/food/scan', params: { meal } })} />
       </Row>
       <Txt muted small bold style={{ marginBottom: space.xs }}>
         {t('today.orByHand')}
@@ -183,6 +182,7 @@ function WeightCard() {
   const { weightUnit } = useUnits();
   const [val, setVal] = useState<number | undefined>();
   const last = bodyWeight[bodyWeight.length - 1];
+  const goalKg = useApp(s => s.profile?.goalKg);
   const save = () => {
     if (!val) return toast(t('today.typeWeight'));
     log(toKg(val, weightUnit));
@@ -195,6 +195,11 @@ function WeightCard() {
       <Txt muted small style={{ marginBottom: space.sm }}>
         {last ? t('today.lastWeight', { w: `${kgTo(last.kg, weightUnit)} ${weightUnit}`, date: shortDate(keyToMs(last.date), deviceLocale()) }) : t('today.weighIn')}
       </Txt>
+      {goalKg !== undefined && (
+        <Txt small style={{ marginBottom: space.sm, color: colors.accent }}>
+          {t('today.goalWeight', { w: `${kgTo(goalKg, weightUnit)} ${weightUnit}` })}
+        </Txt>
+      )}
       <Row>
         <Grow>
           <NumberInput decimal value={val} onChange={setVal} placeholder={t('today.weightPlaceholder', { unit: weightUnit })} accessibilityLabel={t('today.weightPlaceholder', { unit: weightUnit })} onSubmitEditing={save} />
@@ -209,9 +214,18 @@ export default function Today() {
   const { t } = useTranslation();
   const now = useNow(true, 60_000); // refreshes the date each minute (e.g. after midnight)
   const date = longDate(now, deviceLocale());
+  const needsWelcome = useApp(s => !s.settings.welcome && !s.profile);
+  const sentToWelcome = useRef(false);
+  // New here: ask the welcome questions once (they can say "Not now").
+  useEffect(() => {
+    if (!needsWelcome || sentToWelcome.current) return;
+    sentToWelcome.current = true;
+    const timer = setTimeout(() => router.push('/welcome'), 0);
+    return () => clearTimeout(timer);
+  }, [needsWelcome]);
   return (
     <Screen title={t('tabs.today')} right={<IconButton icon="settings" label={t('tabs.settings')} onPress={() => router.push('/settings')} />}>
-      <Txt muted style={{ marginBottom: space.md, marginLeft: space.xs }}>
+      <Txt style={{ marginBottom: space.md, marginLeft: space.xs, color: colors.onPhoto, ...photoTextShadow }}>
         {date}
       </Txt>
       <StreakCard />

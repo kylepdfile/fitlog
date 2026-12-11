@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { useApp } from '@/store/useApp';
+import { REST_ALERT_ID } from '@/timers/restAlert';
 
 import { syncReminders } from './schedule';
 import { useReminders } from './useReminders';
@@ -13,7 +14,11 @@ import { useReminders } from './useReminders';
 if (Platform.OS !== 'web') {
   // Show reminders even while FitLog is open.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    handleNotification: async n => {
+      // The rest alert is for when FitLog isn't on screen; inside the app the timer beeps instead.
+      const show = n.request.identifier !== REST_ALERT_ID;
+      return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+    },
   });
 }
 

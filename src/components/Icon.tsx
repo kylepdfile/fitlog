@@ -34,6 +34,12 @@ const ICONS = {
   barcode: { ios: 'barcode.viewfinder', android: 'barcode_scanner', web: 'barcode_scanner' },
   torch: { ios: 'flashlight.on.fill', android: 'flashlight_on', web: 'flashlight_on' },
   bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
+  mic: { ios: 'mic.fill', android: 'mic', web: 'mic' },
+  trendDown: { ios: 'chart.line.downtrend.xyaxis', android: 'trending_down', web: 'trending_down' },
+  favorite: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
+  balance: { ios: 'equal.circle', android: 'balance', web: 'balance' },
+  meal: { ios: 'takeoutbag.and.cup.and.straw', android: 'lunch_dining', web: 'lunch_dining' },
+  star: { ios: 'star.fill', android: 'star', web: 'star' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

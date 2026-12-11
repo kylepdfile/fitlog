@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitLog",
     "slug": "fitlog",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlog",
@@ -11,7 +11,7 @@
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.kylepdfile.fitlog",
       "supportsTablet": true,
-      "buildNumber": "7"
+      "buildNumber": "8"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,9 +22,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kylepdfile.fitlog",
-      "versionCode": 7,
+      "versionCode": 8,
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -86,18 +85,38 @@
         {
           "android": {
             "datePicker": {
-              "colorAccent": { "light": "#ff7a3d" },
-              "windowBackground": { "light": "#1a1c22" },
-              "textColorPrimary": { "light": "#efefef" },
-              "textColorSecondary": { "light": "#9c9ea6" }
+              "colorAccent": {
+                "light": "#ff7a3d"
+              },
+              "windowBackground": {
+                "light": "#1a1c22"
+              },
+              "textColorPrimary": {
+                "light": "#efefef"
+              },
+              "textColorSecondary": {
+                "light": "#9c9ea6"
+              }
             },
             "timePicker": {
-              "background": { "light": "#1a1c22" },
-              "headerBackground": { "light": "#ff7a3d" },
-              "numbersBackgroundColor": { "light": "#23262e" },
-              "numbersSelectorColor": { "light": "#ff7a3d" },
-              "numbersTextColor": { "light": "#efefef" },
-              "numbersInnerTextColor": { "light": "#9c9ea6" }
+              "background": {
+                "light": "#1a1c22"
+              },
+              "headerBackground": {
+                "light": "#ff7a3d"
+              },
+              "numbersBackgroundColor": {
+                "light": "#23262e"
+              },
+              "numbersSelectorColor": {
+                "light": "#ff7a3d"
+              },
+              "numbersTextColor": {
+                "light": "#efefef"
+              },
+              "numbersInnerTextColor": {
+                "light": "#9c9ea6"
+              }
             }
           }
         }
@@ -108,6 +127,17 @@
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#ff7a3d",
           "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "FitLog uses the microphone so you can say what you ate.",
+          "speechRecognitionPermission": "FitLog turns what you say into food to log.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
         }
       ]
     ],

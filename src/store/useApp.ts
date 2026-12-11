@@ -10,7 +10,7 @@ import { immer } from 'zustand/middleware/immer';
 import { dayKey, uid } from '@/lib/util';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
-import type { AppData, DayLog, Exercise, FoodItem, Plan, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { AppData, DayLog, Exercise, FoodItem, MyFood, MyMeal, Plan, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 const DATA_VERSION = 2;
 
@@ -30,6 +30,8 @@ function defaultSettings(): Settings {
     proteinGoal: 120,
     restSeconds: 90,
     interval: { work: 40, rest: 20, rounds: 8 },
+    photoBackgrounds: true,
+    workoutView: 'focus',
   };
 }
 
@@ -53,6 +55,9 @@ export function freshData(): AppData {
     active: null,
     days: {},
     bodyWeight: [],
+    profile: null,
+    myFoods: [],
+    myMeals: [],
     sync: freshSync(),
   };
 }
@@ -104,9 +109,18 @@ interface Actions {
   /** Saves step totals from the phone (Health Connect). Only days whose count changed are touched. */
   importSteps: (byDay: Record<string, number>) => void;
   addFood: (food: Omit<FoodItem, 'id' | 'time'>) => void;
+  /** Adds several foods at once (a saved meal, or what was said out loud). */
+  addFoods: (foods: Omit<FoodItem, 'id' | 'time'>[]) => void;
   removeFood: (id: string) => void;
   logBodyWeight: (kg: number) => void;
   removeBodyWeight: (date: string) => void;
+  // your own foods and meals
+  saveMyFood: (food: Omit<MyFood, 'id' | 'updatedAt'> & { id?: string }) => string;
+  deleteMyFood: (id: string) => void;
+  saveMyMeal: (meal: Omit<MyMeal, 'id' | 'updatedAt'> & { id?: string }) => string;
+  deleteMyMeal: (id: string) => void;
+  // personal plan
+  setProfile: (p: Profile) => void;
   // exercises
   addCustomExercise: (ex: Omit<Exercise, 'id' | 'custom'>) => string;
   deleteCustomExercise: (id: string) => boolean;
@@ -118,6 +132,8 @@ interface Actions {
   addSet: (entryIndex: number) => void;
   removeSet: (entryIndex: number) => void;
   updateSet: (entryIndex: number, setIndex: number, patch: Partial<WorkoutSet>) => void;
+  /** "It went as planned": ticks every set that has its numbers filled in. */
+  markAllDone: () => number;
   finishWorkout: (newBests: number) => FinishResult;
   cancelWorkout: () => void;
   deleteWorkout: (id: string) => void;
@@ -173,6 +189,15 @@ export const useApp = create<AppState>()(
         (s.days[dayKey()] ??= emptyDay()).food.push({ ...food, id, time: Date.now() });
         touch(s, 'food:' + id);
       }),
+      addFoods: foods => set(s => {
+        const d = (s.days[dayKey()] ??= emptyDay());
+        const now = Date.now();
+        foods.forEach((food, i) => {
+          const id = uid();
+          d.food.push({ ...food, id, time: now + i });
+          touch(s, 'food:' + id);
+        });
+      }),
       removeFood: id => set(s => {
         for (const d of Object.values(s.days)) {
           const i = d.food.findIndex(f => f.id === id);
@@ -190,6 +215,43 @@ export const useApp = create<AppState>()(
         if (!s.bodyWeight.some(b => b.date === date)) return;
         s.bodyWeight = s.bodyWeight.filter(b => b.date !== date);
         tomb(s, 'bw:' + date);
+      }),
+
+      saveMyFood: food => {
+        const id = food.id ?? uid();
+        set(s => {
+          const item: MyFood = { ...food, id, updatedAt: Date.now() };
+          const i = s.myFoods.findIndex(f => f.id === id);
+          if (i >= 0) s.myFoods[i] = item;
+          else s.myFoods.push(item);
+          touch(s, 'myfood:' + id);
+        });
+        return id;
+      },
+      deleteMyFood: id => set(s => {
+        if (!s.myFoods.some(f => f.id === id)) return;
+        s.myFoods = s.myFoods.filter(f => f.id !== id);
+        tomb(s, 'myfood:' + id);
+      }),
+      saveMyMeal: meal => {
+        const id = meal.id ?? uid();
+        set(s => {
+          const item: MyMeal = { ...meal, id, updatedAt: Date.now() };
+          const i = s.myMeals.findIndex(m => m.id === id);
+          if (i >= 0) s.myMeals[i] = item;
+          else s.myMeals.push(item);
+          touch(s, 'mymeal:' + id);
+        });
+        return id;
+      },
+      deleteMyMeal: id => set(s => {
+        if (!s.myMeals.some(m => m.id === id)) return;
+        s.myMeals = s.myMeals.filter(m => m.id !== id);
+        tomb(s, 'mymeal:' + id);
+      }),
+      setProfile: p => set(s => {
+        s.profile = p;
+        touch(s, 'profile');
       }),
 
       addCustomExercise: ex => {
@@ -231,6 +293,20 @@ export const useApp = create<AppState>()(
         const st = s.active?.entries[ei]?.sets[si];
         if (st) Object.assign(st, patch);
       }),
+      markAllDone: () => {
+        let n = 0;
+        set(s => {
+          for (const e of s.active?.entries ?? []) {
+            const kind = findExercise(e.exerciseId, s.customExercises).kind;
+            for (const st of e.sets) {
+              if (st.done) continue;
+              const ready = kind === 'time' ? !!st.seconds : kind === 'cardio' ? !!(st.distance || st.seconds) : !!st.reps;
+              if (ready) { st.done = true; n++; }
+            }
+          }
+        });
+        return n;
+      },
       finishWorkout: newBests => {
         const a = get().active;
         if (!a) return null;

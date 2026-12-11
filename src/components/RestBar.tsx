@@ -1,8 +1,10 @@
 // The floating rest-timer bar shown above the tab bar while you rest between sets.
+import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { clock } from '@/lib/util';
+import { useApp } from '@/store/useApp';
 import { useNow, useTimers } from '@/timers/useTimers';
 import { colors, font, radius, space } from '@/theme';
 import { Button } from './ui';
@@ -15,7 +17,10 @@ export function RestBar({ bottom }: { bottom: number }) {
   const addRest = useTimers(s => s.addRest);
   const stopRest = useTimers(s => s.stopRest);
   const now = useNow(rest.endAt > 0);
-  if (!rest.endAt) return null;
+  const path = usePathname();
+  // The one-at-a-time workout view shows its own big rest timer.
+  const bigTimerShown = useApp(s => !!s.active && (s.settings.workoutView ?? 'focus') === 'focus') && path === '/workout';
+  if (!rest.endAt || bigTimerShown) return null;
   const left = (rest.endAt - now) / 1000;
   const done = left <= 0;
   const pct = done ? 100 : Math.max(0, Math.min(100, (1 - left / rest.total) * 100));

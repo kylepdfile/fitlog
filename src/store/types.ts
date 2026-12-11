@@ -119,6 +119,54 @@ export interface Settings {
   proteinGoal: number;
   restSeconds: number;
   interval: { work: number; rest: number; rounds: number };
+  photoBackgrounds: boolean; // nature / runner photos behind the app
+  workoutView: 'focus' | 'list'; // one set at a time, or every set in a list
+  welcome?: 'done' | 'skipped'; // the welcome questions were answered or skipped
+}
+
+// ---------- Personal plan (from the welcome questions) ----------
+export type Goal = 'lose' | 'muscle' | 'fit' | 'keep';
+export type Sex = 'male' | 'female' | 'unsaid';
+export type TrainDays = 'low' | 'mid' | 'high'; // 0–2, 3–4, 5+ days a week
+export type TrainPlace = 'gym' | 'homeWeights' | 'homeNone' | 'outside';
+export type Eating = 'less' | 'right' | 'more' | 'unsure';
+export type Pace = 'easy' | 'steady' | 'faster';
+
+export interface Profile {
+  goal: Goal;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  goalKg?: number;
+  sex: Sex;
+  days: TrainDays;
+  place: TrainPlace;
+  minutes: number;
+  eating: Eating;
+  pace: Pace;
+  createdAt: number; // when the plan was made (the goal date counts from here)
+}
+
+// ---------- Your own foods and saved meals ----------
+/** A food the person typed in themselves, with the energy for one portion. */
+export interface MyFood {
+  id: string;
+  name: string;
+  portion: string; // e.g. "1 plate"
+  kcal: number;
+  protein?: number;
+  updatedAt: number;
+}
+
+/** One food inside a saved meal (the same fields a logged food has). */
+export type MealPart = Pick<FoodItem, 'name' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'amount' | 'unit' | 'barcode' | 'brand' | 'per100'>;
+
+/** A group of foods saved together, e.g. "My breakfast", added with one tap. */
+export interface MyMeal {
+  id: string;
+  name: string;
+  items: MealPart[];
+  updatedAt: number;
 }
 
 export type CurrentPlan = { planId: string; dayIndex: number };
@@ -143,5 +191,8 @@ export interface AppData {
   active: Workout | null; // workout in progress
   days: Record<string, DayLog>; // 'YYYY-MM-DD' -> log
   bodyWeight: BodyWeightEntry[]; // sorted by date
+  profile: Profile | null; // answers to the welcome questions
+  myFoods: MyFood[];
+  myMeals: MyMeal[];
   sync: SyncMeta;
 }

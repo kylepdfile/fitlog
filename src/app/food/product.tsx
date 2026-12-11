@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from 'react-native';
 
 import { Big, Button, Card, CardTitle, Field, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
+import { commonById } from '@/food/common';
 import { defaultMeal, findFood, isMeal, MEALS } from '@/food/meals';
 import { cachedProduct, forAmount, productByBarcode, rememberProduct, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
@@ -138,7 +139,7 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
 
 export default function FoodProductScreen() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ code?: string; recent?: string; meal?: string }>();
+  const params = useLocalSearchParams<{ code?: string; recent?: string; common?: string; meal?: string }>();
   const meal = isMeal(params.meal) ? params.meal : defaultMeal();
   const days = useApp(s => s.days);
   const [load, setLoad] = useState<Load>(() => {
@@ -148,6 +149,11 @@ export default function FoodProductScreen() {
         const product: FoodProduct = { code: f.barcode ?? '', name: f.name, brand: f.brand, unit: f.unit ?? 'g', per100: f.per100 ?? {} };
         return { state: 'ready', product, amount: f.amount };
       }
+      return { state: 'notFound' };
+    }
+    if (params.common) {
+      const f = commonById(params.common);
+      if (f) return { state: 'ready', product: { code: '', name: f.name, unit: f.unit, per100: { kcal: f.kcal, protein: f.protein }, servingG: f.g, quantity: t('food.onePortion', { portion: f.portion }) } };
       return { state: 'notFound' };
     }
     const cached = params.code ? cachedProduct(params.code) : undefined;
