@@ -1,6 +1,6 @@
 // TODAY: streak & badges, workout card, water, steps, food and body weight.
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -214,15 +214,10 @@ export default function Today() {
   const { t } = useTranslation();
   const now = useNow(true, 60_000); // refreshes the date each minute (e.g. after midnight)
   const date = longDate(now, deviceLocale());
+  // New here: ask the welcome questions once (they can say "Not now", which is remembered).
+  // <Redirect> waits until navigation is ready, which a plain router.push on start-up doesn't.
   const needsWelcome = useApp(s => !s.settings.welcome && !s.profile);
-  const sentToWelcome = useRef(false);
-  // New here: ask the welcome questions once (they can say "Not now").
-  useEffect(() => {
-    if (!needsWelcome || sentToWelcome.current) return;
-    sentToWelcome.current = true;
-    const timer = setTimeout(() => router.push('/welcome'), 0);
-    return () => clearTimeout(timer);
-  }, [needsWelcome]);
+  if (needsWelcome) return <Redirect href="/welcome" />;
   return (
     <Screen title={t('tabs.today')} right={<IconButton icon="settings" label={t('tabs.settings')} onPress={() => router.push('/settings')} />}>
       <Txt style={{ marginBottom: space.md, marginLeft: space.xs, color: colors.onPhoto, ...photoTextShadow }}>
