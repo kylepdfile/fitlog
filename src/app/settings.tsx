@@ -92,7 +92,7 @@ function EnergyGoal() {
 
 async function exportBackup() {
   const data = JSON.stringify(useApp.getState(), (k, v) => (typeof v === 'function' || k === 'hydrated' || k === 'sync' ? undefined : v), 1);
-  const name = `fitlog-backup-${dayKey()}.json`;
+  const name = `multistride-backup-${dayKey()}.json`;
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));

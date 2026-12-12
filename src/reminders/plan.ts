@@ -34,7 +34,7 @@ export function messages(coach: Coach, kind: MsgKind): Msg[] {
 /** Picks one of the coach's messages (a different one each day) and fills in names and numbers. */
 export function pickMessage(coach: Coach, kind: MsgKind, seed: string, vars: Record<string, string> = {}): Msg {
   const list = messages(coach, kind);
-  const m = list[hash(seed) % Math.max(1, list.length)] ?? { title: 'FitLog', body: '' };
+  const m = list[hash(seed) % Math.max(1, list.length)] ?? { title: 'MultiStride', body: '' };
   return { title: fill(m.title, vars), body: fill(m.body, vars) };
 }
 

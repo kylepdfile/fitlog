@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "FitLog",
+    "name": "MultiStride",
     "slug": "fitlog",
-    "version": "1.5.3",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlog",
@@ -15,14 +15,14 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#ff8a3d",
+        "backgroundColor": "#0e1a2b",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kylepdfile.fitlog",
-      "versionCode": 15,
+      "versionCode": 16,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -36,8 +36,8 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "FitLog",
-      "shortName": "FitLog",
+      "name": "MultiStride",
+      "shortName": "MultiStride",
       "themeColor": "#0f1115",
       "backgroundColor": "#0f1115"
     },
@@ -46,9 +46,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0f1115",
+          "backgroundColor": "#0e1a2b",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 180
         }
       ],
       "expo-localization",
@@ -63,7 +63,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "FitLog uses the camera to scan food barcodes.",
+          "cameraPermission": "MultiStride uses the camera to scan food barcodes.",
           "recordAudioAndroid": false
         }
       ],
@@ -124,7 +124,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/android-icon-monochrome.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#ff7a3d",
           "enableRemoteNotifications": false
         }
@@ -132,8 +132,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "FitLog uses the microphone so you can say what you ate.",
-          "speechRecognitionPermission": "FitLog turns what you say into food to log.",
+          "microphonePermission": "MultiStride uses the microphone so you can say what you ate.",
+          "speechRecognitionPermission": "MultiStride turns what you say into food to log.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
             "com.google.android.as"

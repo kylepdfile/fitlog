@@ -22,7 +22,7 @@ export interface FoodProduct {
 
 const FIELDS = 'code,product_name,generic_name,brands,quantity,product_quantity_unit,serving_size,serving_quantity,nutriments';
 // Browsers don't allow apps to set User-Agent, so only phones send it.
-const HEADERS: Record<string, string> = Platform.OS === 'web' ? {} : { 'User-Agent': 'FitLog/0.1 (Android/iOS app)' };
+const HEADERS: Record<string, string> = Platform.OS === 'web' ? {} : { 'User-Agent': 'MultiStride/1.6 (Android/iOS app)' };
 const TIMEOUT_MS = 12_000;
 
 const num = (v: unknown): number | undefined => {

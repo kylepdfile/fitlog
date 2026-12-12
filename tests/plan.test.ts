@@ -53,7 +53,7 @@ test('worked examples (hand-checked numbers; if the maths changes on purpose, up
 test('everyday needs stay within published guidelines (US Dietary Guidelines 2020-2025)', () => {
   // Reference man (40, 177 cm, 70 kg) and woman (40, 163 cm, 58 kg), keeping their weight.
   // Guidelines: sedentary man 2,200-2,400, active 2,800-3,000; sedentary woman 1,800, active 2,200.
-  // FitLog is careful on purpose (people log a bit less than they eat), so it may be up to 20%
+  // MultiStride is careful on purpose (people log a bit less than they eat), so it may be up to 20%
   // under the sedentary number, but never above the active one.
   for (const days of DAYS) {
     const man = makePlan(person({ goal: 'keep', goalKg: undefined, age: 40, heightCm: 177, weightKg: 70, days })).kcal;

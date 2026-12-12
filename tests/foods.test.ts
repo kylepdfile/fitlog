@@ -1,4 +1,4 @@
-// Checks the food numbers FitLog shows and adds up, on every build. Run with: npm test
+// Checks the food numbers MultiStride shows and adds up, on every build. Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
