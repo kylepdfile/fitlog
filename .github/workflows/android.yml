@@ -6,6 +6,11 @@ name: Android build
 
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Full build for the Play Store (all phone types + AAB). Off = quick build for 64-bit phones only.'
+        type: boolean
+        default: false
 
 concurrency:
   group: android-build
@@ -68,7 +73,14 @@ jobs:
         working-directory: android
         env:
           FITLOG_NATIVE_JOBS: 4
-        run: ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+        # Quick build (default): only the 64-bit ARM phone build (almost every phone today), APK only.
+        # Full build (gh workflow run android.yml -f full=true): all phone types plus the Play Store AAB.
+        run: |
+          if [ "${{ inputs.full }}" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
+          else
+            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
