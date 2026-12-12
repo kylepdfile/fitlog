@@ -8,7 +8,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
+import { buildMealPlan } from '@/plan/mealPlan';
 import { planGoalUpdate } from '@/plan/planGoal';
+import { makePlan } from '@/plan/planMath';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
 import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -155,6 +157,8 @@ interface Actions {
   replacePlanDay: (day: number, meals: PlanMeal[]) => void;
   /** Lets the food goal follow the plan maths (unless the person typed their own). See src/plan/planGoal.ts. */
   refreshPlanGoal: () => void;
+  /** Ends the weekly check-in: changes the food goal by `change` kcal (0 = no change), and/or adds steps. */
+  finishCheckIn: (change: number, moreSteps?: number) => void;
   // data
   importAll: (data: unknown) => void;
   resetAll: () => void;
@@ -435,6 +439,20 @@ export const useApp = create<AppState>()(
         s.settings.autoKcal = up.calorieGoal;
         touch(s, 'settings');
         if (up.mealPlan) { s.mealPlan = up.mealPlan; touch(s, 'mealPlan'); }
+      }),
+      finishCheckIn: (change, moreSteps = 0) => set(s => {
+        const st = s.settings;
+        st.lastCheckIn = dayKey();
+        if (change) {
+          const old = st.calorieGoal;
+          const next = old + change;
+          // While the goal follows the maths, remember the change so the maths keeps it.
+          if (st.autoKcal === old && s.profile) { st.autoKcal = next; st.kcalAdjust = next - makePlan(s.profile).kcal; }
+          st.calorieGoal = next;
+          if (s.mealPlan && s.mealPlan.kcal === old) { s.mealPlan = buildMealPlan(s.mealPlan.answers, next); touch(s, 'mealPlan'); }
+        }
+        if (moreSteps) st.stepGoal = Math.min(30_000, st.stepGoal + moreSteps);
+        touch(s, 'settings');
       }),
       replacePlanDay: (day, meals) => set(s => {
         if (!s.mealPlan?.days[day]) return;

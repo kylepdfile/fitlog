@@ -321,6 +321,7 @@ function PlanPage({ answers, createdAt, viewing, onChange }: { answers: Answers;
     s.setProfile(profile);
     s.setSetting('calorieGoal', plan.kcal);
     s.setSetting('autoKcal', plan.kcal);
+    s.setSetting('kcalAdjust', 0); // a new plan starts fresh
     s.setSetting('proteinGoal', plan.proteinG);
     s.setSetting('stepGoal', plan.steps);
     s.setSetting('welcome', 'done');

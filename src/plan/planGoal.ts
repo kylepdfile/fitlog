@@ -4,7 +4,7 @@
 // days. A goal they typed themselves is never changed. A meal plan made for the old goal is
 // rebuilt for the new one (same answers).
 import { buildMealPlan } from './mealPlan';
-import { makePlan, restingKcal } from './planMath';
+import { kcalBounds, makePlan, restingKcal } from './planMath';
 import type { AppData, MealPlan, Profile } from '@/store/types';
 
 /** Food goals older versions of FitLog gave (1.5.0 and older, and 1.5.1), so they're recognised. */
@@ -35,7 +35,9 @@ export function planGoalUpdate(d: Pick<AppData, 'profile' | 'settings' | 'mealPl
   const p = d.profile;
   if (!p) return null;
   const goal = d.settings.calorieGoal;
-  const fresh = makePlan(p).kcal;
+  // The plan maths, plus what weekly check-ins learned about this body (kept within the safe limits).
+  const { min, max } = kcalBounds(p);
+  const fresh = Math.round(Math.max(min, Math.min(max, makePlan(p).kcal + (d.settings.kcalAdjust ?? 0))));
   // The number the maths gave last time: saved since 1.5.2, worked out for older versions.
   const auto = d.settings.autoKcal ?? (oldPlanKcals(p).includes(goal) ? goal : undefined);
   if (auto === undefined || goal !== auto) return null; // their own number: leave it

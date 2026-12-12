@@ -13,6 +13,7 @@ import { deviceLocale } from '@/i18n';
 import { useEnergy, useUnits } from '@/lib/names';
 import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKg } from '@/lib/util';
 import { useStartWorkout } from '@/lib/workouts';
+import { checkInDue } from '@/plan/checkIn';
 import { weekdayOf } from '@/plan/workoutPlan';
 import type { Meal } from '@/store/types';
 import { dayLog, useApp } from '@/store/useApp';
@@ -88,6 +89,22 @@ function WorkoutCard() {
       ) : (
         <Button title={t('today.startWorkout')} onPress={startEmpty} />
       )}
+    </Card>
+  );
+}
+
+/** Once a week (from 2 weeks after the plan was made): the check-in is ready. Stays until it's opened and finished. */
+function CheckInCard({ now }: { now: number }) {
+  const { t } = useTranslation();
+  const due = useApp(s => checkInDue(s.profile, s.settings.lastCheckIn, now));
+  if (!due) return null;
+  return (
+    <Card style={{ borderColor: colors.accent }}>
+      <CardTitle icon="scale">{t('checkIn.cardTitle')}</CardTitle>
+      <Txt muted style={{ marginBottom: space.md }}>
+        {t('checkIn.cardText')}
+      </Txt>
+      <Button title={t('checkIn.open')} onPress={() => router.push('/check-in')} />
     </Card>
   );
 }
@@ -267,6 +284,7 @@ export default function Today() {
         {date}
       </Txt>
       <StreakCard />
+      <CheckInCard now={now} />
       <WorkoutCard />
       <Row gap={space.md} wrap style={{ alignItems: 'stretch' }}>
         <WaterCard />

@@ -157,3 +157,16 @@ export function goalDateWithSteps(p: Profile, steps: number): number | undefined
   const weeks = Math.abs((p.goalKg - p.weightKg) / perWeek);
   return p.createdAt + Math.round(weeks * 7) * 86_400_000;
 }
+
+/**
+ * The lowest and highest food goal the plan can move to after a check-in (kcal a day).
+ * Losing: between the safe minimum and what the body burns (never eat more than you burn).
+ * Keeping or gaining: between the floor and a little above what the body burns.
+ */
+export function kcalBounds(p: Profile): { min: number; max: number } {
+  const { resting, total } = dailyBurn(p);
+  const plan = makePlan(p);
+  const r10 = (n: number) => Math.round(n / 10) * 10;
+  if (plan.perWeek < 0) return { min: minimumKcal(p, resting), max: Math.max(plan.kcal, r10(total)) };
+  return { min: foodFloor(p), max: Math.max(plan.kcal, r10(total + (plan.perWeek > 0 ? 800 : 500))) };
+}

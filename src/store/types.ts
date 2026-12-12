@@ -177,6 +177,10 @@ export interface Settings {
   welcome?: 'done' | 'skipped'; // the welcome questions were answered or skipped
   /** The food goal the plan maths last set. While calorieGoal still equals it, the goal follows the maths. */
   autoKcal?: number;
+  /** kcal a day added (+) or taken off (−) by weekly check-ins, on top of the plan maths. */
+  kcalAdjust?: number;
+  /** The day of the last weekly check-in (YYYY-MM-DD). */
+  lastCheckIn?: string;
 }
 
 // ---------- Personal plan (from the welcome questions) ----------
