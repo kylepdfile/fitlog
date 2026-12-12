@@ -11,11 +11,11 @@ import { StreakCard } from '@/components/StreakCard';
 import { defaultMeal, MEALS } from '@/food/meals';
 import { deviceLocale } from '@/i18n';
 import { useEnergy, useUnits } from '@/lib/names';
-import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKg } from '@/lib/util';
+import { clock, dayKey, fmtInt, keyToMs, kgTo, longDate, shortDate, toKcal, toKg } from '@/lib/util';
 import { useStartWorkout } from '@/lib/workouts';
 import { checkInDue } from '@/plan/checkIn';
 import { weekdayOf } from '@/plan/workoutPlan';
-import type { Meal } from '@/store/types';
+import type { EnergyUnit, Meal } from '@/store/types';
 import { dayLog, useApp } from '@/store/useApp';
 import { useNow } from '@/timers/useTimers';
 import { colors, photoTextShadow, space } from '@/theme';
@@ -157,14 +157,16 @@ function FoodCard() {
   const [protein, setProtein] = useState<number | undefined>();
   const [meal, setMeal] = useState<Meal>(defaultMeal);
   const energy = useEnergy();
+  // The by-hand box can take kJ or kcal, whatever the label says (starts on the app's unit).
+  const [inUnit, setInUnit] = useState<EnergyUnit>(energy.unit);
   const food = dayLog(days).food;
   const total = food.reduce((a, f) => a + f.kcal, 0);
   const totalProtein = food.reduce((a, f) => a + (f.protein ?? 0), 0);
   const loc = deviceLocale();
 
   const add = () => {
-    if (kcal === undefined) return toast(t('today.typeCalories', { unit: energy.unit }));
-    addFood({ name: name.trim() || t(`today.meals.${meal}`), kcal: Math.round(energy.fromInput(kcal)), protein: protein === undefined ? undefined : Math.round(protein), meal });
+    if (kcal === undefined) return toast(t('today.typeCalories', { unit: inUnit }));
+    addFood({ name: name.trim() || t(`today.meals.${meal}`), kcal: Math.round(toKcal(kcal, inUnit)), protein: protein === undefined ? undefined : Math.round(protein), meal });
     setName('');
     setKcal(undefined);
     setProtein(undefined);
@@ -222,10 +224,27 @@ function FoodCard() {
         {t('today.orByHand')}
       </Txt>
       <Input value={name} onChangeText={setName} placeholder={t('today.foodName')} accessibilityLabel={t('today.foodName')} style={{ marginBottom: space.sm }} />
-      <Row>
+      <Row style={{ marginBottom: space.sm }}>
         <Grow>
-          <NumberInput value={kcal} onChange={setKcal} placeholder={energy.unit} accessibilityLabel={energy.unit} />
+          <NumberInput value={kcal} onChange={setKcal} placeholder={inUnit} accessibilityLabel={inUnit} />
         </Grow>
+        {/* Type it just as the label shows it (kJ or kcal). */}
+        <Segmented<EnergyUnit>
+          value={inUnit}
+          onChange={setInUnit}
+          options={[
+            { value: 'kJ', label: 'kJ' },
+            { value: 'kcal', label: 'kcal' },
+          ]}
+          style={{ width: 130, marginBottom: 0 }}
+        />
+      </Row>
+      {kcal !== undefined && inUnit !== energy.unit && (
+        <Txt muted small style={{ marginTop: -space.xs, marginBottom: space.sm }}>
+          = {energy.fmt(toKcal(kcal, inUnit))}
+        </Txt>
+      )}
+      <Row>
         <Grow>
           <NumberInput value={protein} onChange={setProtein} placeholder={t('today.foodProtein')} accessibilityLabel={t('today.foodProtein')} />
         </Grow>
