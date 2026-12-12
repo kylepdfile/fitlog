@@ -8,7 +8,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
-import { fixOldGoal } from '@/plan/fixOldGoal';
+import { planGoalUpdate } from '@/plan/planGoal';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
 import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -153,6 +153,8 @@ interface Actions {
   saveMealPlan: (plan: MealPlan) => void;
   replacePlanMeal: (day: number, index: number, meal: PlanMeal) => void;
   replacePlanDay: (day: number, meals: PlanMeal[]) => void;
+  /** Lets the food goal follow the plan maths (unless the person typed their own). See src/plan/planGoal.ts. */
+  refreshPlanGoal: () => void;
   // data
   importAll: (data: unknown) => void;
   resetAll: () => void;
@@ -407,16 +409,33 @@ export const useApp = create<AppState>()(
         }
       }),
       setCurrentPlan: (planId, dayIndex = 0) => set(s => { s.currentPlan = { planId, dayIndex }; touch(s, 'currentPlan'); }),
-      saveMadePlan: plan => set(s => {
-        for (const old of s.plans.filter(p => p.made)) tomb(s, 'plan:' + old.id);
-        s.plans = s.plans.filter(p => !p.made);
-        s.plans.push({ ...plan, updatedAt: Date.now() });
-        touch(s, 'plan:' + plan.id);
-        s.currentPlan = { planId: plan.id, dayIndex: 0 };
-        touch(s, 'currentPlan');
-      }),
+      saveMadePlan: plan => {
+        set(s => {
+          for (const old of s.plans.filter(p => p.made)) tomb(s, 'plan:' + old.id);
+          s.plans = s.plans.filter(p => !p.made);
+          s.plans.push({ ...plan, updatedAt: Date.now() });
+          touch(s, 'plan:' + plan.id);
+          s.currentPlan = { planId: plan.id, dayIndex: 0 };
+          touch(s, 'currentPlan');
+          // The food maths counts this plan's workouts (days a week and minutes).
+          if (s.profile && plan.made) {
+            s.profile.workoutDays = plan.made.weekdays.length;
+            s.profile.minutes = plan.made.minutes;
+            touch(s, 'profile');
+          }
+        });
+        get().refreshPlanGoal();
+      },
 
       saveMealPlan: plan => set(s => { s.mealPlan = plan; touch(s, 'mealPlan'); }),
+      refreshPlanGoal: () => set(s => {
+        const up = planGoalUpdate(s);
+        if (!up) return;
+        s.settings.calorieGoal = up.calorieGoal;
+        s.settings.autoKcal = up.calorieGoal;
+        touch(s, 'settings');
+        if (up.mealPlan) { s.mealPlan = up.mealPlan; touch(s, 'mealPlan'); }
+      }),
       replacePlanDay: (day, meals) => set(s => {
         if (!s.mealPlan?.days[day]) return;
         s.mealPlan.days[day] = meals;
@@ -504,14 +523,7 @@ export const useApp = create<AppState>()(
         };
       },
       onRehydrateStorage: () => () => {
-        // Once after updating: replace the too-high food goal the old maths gave.
-        const s = useApp.getState();
-        if (!s.settings.goalFix) {
-          const fix = fixOldGoal(s);
-          if (fix?.calorieGoal) s.setSetting('calorieGoal', fix.calorieGoal);
-          if (fix?.mealPlan) s.saveMealPlan(fix.mealPlan);
-          s.setSetting('goalFix', 1);
-        }
+        useApp.getState().refreshPlanGoal();
         useApp.setState({ hydrated: true });
       },
     },

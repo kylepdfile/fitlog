@@ -271,6 +271,7 @@ const en = {
     saveWorkout: 'Save my workout plan',
     changeSomething: 'Change something',
     workoutSaved: 'Your workout plan is ready',
+    workoutSavedFood: 'Your workout plan is ready. Your food goal is now {{food}} a day, to fit it.',
     planName: 'My workout plan',
     strengthPlus: 'Strength + {{cardio}}',
     cardioDay: 'Cardio day',
@@ -303,6 +304,7 @@ const en = {
     everyDay: "Every day is different. Tap Swap on any meal you don't like.",
     saveMeal: 'Save my meal plan',
     mealSaved: 'Your meal plan is ready',
+    dayOff: "With the foods you picked, this day can't quite reach {{food}}. Tick a few more foods or meals to fix it.",
     idea: {
       oats: 'Oats with fruit', eggToast: 'Eggs on toast', pancakes: 'Pancakes', yoghurtBowl: 'Yoghurt with fruit', pbToast: 'Peanut butter toast',
       avoToast: 'Avocado toast', softPap: 'Soft pap porridge', chickenWrap: 'Chicken wrap', chickenSandwich: 'Chicken sandwich',
@@ -311,7 +313,8 @@ const en = {
       stewPap: 'Beef stew with pap', stewRice: 'Beef stew with rice', burger: 'Home burger', stirFry: 'Chicken stir-fry', pizza: 'Home pizza',
       fishVeg: 'Fish with vegetables', steak: 'Steak with potatoes', chickenPap: 'Chicken, pap and chakalaka', chickenRice: 'Chicken, rice and broccoli',
       chickenPotato: 'Roast chicken and potatoes', lentilCurry: 'Lentil curry with rice', omelette: 'Vegetable omelette', yoghurtFruit: 'Yoghurt and fruit',
-      apple: 'An apple', banana: 'A banana', peanuts: 'A handful of peanuts', boiledEggs: 'Two boiled eggs', biltong: 'Biltong', cheeseApple: 'Cheese and an apple',
+      apple: 'An apple', banana: 'A banana', peanuts: 'Peanuts', boiledEggs: 'Two boiled eggs', biltong: 'Biltong', cheeseApple: 'Cheese and an apple',
+      fruitBowl: 'Fruit bowl', oatsPlain: 'Oats porridge', scrambledEggs: 'Scrambled eggs', eggFriedRice: 'Egg fried rice', chickenPasta: 'Chicken pasta', tunaPasta: 'Tuna pasta', papEggs: 'Pap and eggs', nutsBanana: 'Peanuts and a banana', cheeseToast: 'Cheese on toast', avoSnack: 'Avocado on a slice of toast',
     } as Record<string, string>,
   },
   progress: {
@@ -818,6 +821,7 @@ const en = {
     checkHeight: 'Type your height in cm (120 to 230).',
     checkWeight: 'Type your weight.',
     checkGoalWeight: 'That goal weight looks unusual. Check it, or leave it empty.',
+    goalTooLow: "That goal is under a healthy weight for your height. The lowest healthy weight for you is about {{w}}. Try that, or leave the goal empty.",
     pickBody: 'Pick the option that fits you best (or "I\'d rather not say").',
     aboutTitle: 'A bit about you',
     aboutSub: 'This helps us work out your plan. It stays private.',

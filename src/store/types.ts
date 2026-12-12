@@ -175,7 +175,8 @@ export interface Settings {
   photoBackgrounds: boolean; // nature / runner photos behind the app
   workoutView: 'focus' | 'list'; // one set at a time, or every set in a list
   welcome?: 'done' | 'skipped'; // the welcome questions were answered or skipped
-  goalFix?: number; // 1 = the too-high food goal from 1.5.0 and older was checked (src/plan/fixOldGoal.ts)
+  /** The food goal the plan maths last set. While calorieGoal still equals it, the goal follows the maths. */
+  autoKcal?: number;
 }
 
 // ---------- Personal plan (from the welcome questions) ----------
@@ -196,6 +197,8 @@ export interface Profile {
   days: TrainDays;
   place: TrainPlace;
   minutes: number;
+  /** Workouts a week from the made workout plan (overrides `days` in the food maths). */
+  workoutDays?: number;
   eating: Eating;
   pace: Pace;
   createdAt: number; // when the plan was made (the goal date counts from here)

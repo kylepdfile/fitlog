@@ -165,6 +165,7 @@ export default function MealSetup() {
           <Text style={st.mealName}>{t('planMaker.totalLine', { food: energy.fmt(totals.kcal), g: totals.protein })}</Text>
         </View>
       </View>
+      {Math.abs(totals.kcal - kcal) > kcal * 0.05 && <Text style={[planPageStyles.note, { color: '#ffb088' }]}>{t('planMaker.dayOff', { food: energy.fmt(kcal) })}</Text>}
       <Text style={planPageStyles.note}>{t('planMaker.everyDay')}</Text>
     </QuestionPage>
   );

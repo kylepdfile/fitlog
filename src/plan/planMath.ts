@@ -1,16 +1,31 @@
 // Works out a personal plan from the welcome answers: how much to eat, how much to train,
 // and roughly when the goal weight could be reached. It's all maths on the phone (no paid
-// service), using well-known formulas:
-//  - Mifflin–St Jeor for the energy the body uses at rest,
-//  - a careful activity multiplier (daily life with 10,000 steps, plus the workouts),
-//  - about 7,700 kcal per kg of body weight.
-// Safety rules: never plan below a minimum amount of food, never cut more than 25% of what the
-// body needs, never cut food for people under 18, and only use safe weekly paces.
+// service). How much someone burns in a day is added up from clear parts (see dailyBurn):
+//  1. Resting: Mifflin–St Jeor, the formula dietitians use most.
+//  2. Everyday life: x1.2, the standard "sitting job" number. It also covers digesting food
+//     and the ~4,000 steps most people take anyway.
+//  3. Steps: the plan counts on 10,000 a day, so the extra 6,000 are added (walking burns about
+//     0.5 kcal per kg per km on top of resting; ~1,300 steps make a km).
+//  4. Workouts: a mixed strength + cardio session is about 4.5 METs, so 3.5 METs on top of resting.
+// This deliberately leaves out guesses like "very active" (x1.725), which made plans far too
+// high. People also tend to log a bit less food than they really eat, so careful is better.
+// About 7,700 kcal of food is one kg of body weight.
+// Safety rules (checked by tests/plan.test.ts on every build): never below a minimum amount of
+// food or the resting energy, never cut more than 25% of what the body burns (30% with a BMI of
+// 30+), never lose more than 1% of body weight a week, and never cut food for under-18s.
 import type { Pace, Profile, TrainDays } from '@/store/types';
 
-const KCAL_PER_KG = 7700;
+export const KCAL_PER_KG = 7700;
 /** The step goal every plan starts with. People can lower it, but they're told it slows them down. */
 export const STEP_GOAL = 10_000;
+/** Steps most people take anyway on a normal day; the everyday-life part already counts them. */
+export const EVERYDAY_STEPS = 4000;
+/** Energy walking burns on top of resting, per step and per kg of body weight. */
+export const KCAL_PER_STEP_PER_KG = 0.0004;
+/** Everyday life with a sitting job, as a multiple of resting energy. */
+export const EVERYDAY_LIFE = 1.2;
+/** A workout burns this many METs on top of resting (1 MET = 1 kcal per kg per hour). */
+export const WORKOUT_METS = 3.5;
 
 /** Energy used at rest (kcal a day). "Rather not say" uses the middle of the two formulas. */
 export function restingKcal(p: Pick<Profile, 'weightKg' | 'heightCm' | 'age' | 'sex'>) {
@@ -18,21 +33,32 @@ export function restingKcal(p: Pick<Profile, 'weightKg' | 'heightCm' | 'age' | '
   return base + (p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78);
 }
 
-// How much more than resting the body burns in a day: daily life with 10,000 steps, plus the
-// workouts. Kept on the careful side on purpose. The textbook numbers (up to 1.725 for 5+
-// workouts) are for hard exercise almost every day, and most people burn less than they think.
-// Too high a number means a plan that never works, which is worse than one that's a bit strict.
-export const ACTIVITY: Record<TrainDays, number> = { low: 1.3, mid: 1.375, high: 1.45 };
 export const WORKOUTS_A_WEEK: Record<TrainDays, number> = { low: 2, mid: 3, high: 5 };
+/** How many workouts a week the plan counts on: the made workout plan's days, or the welcome answer. */
+export const workoutsAWeek = (p: Profile) => p.workoutDays ?? WORKOUTS_A_WEEK[p.days];
+
+/** What the body burns in a day (kcal), in parts, when following the plan (10,000 steps + the workouts). */
+export function dailyBurn(p: Profile, steps = STEP_GOAL) {
+  const resting = restingKcal(p);
+  const everyday = resting * EVERYDAY_LIFE;
+  const walking = Math.max(0, steps - EVERYDAY_STEPS) * KCAL_PER_STEP_PER_KG * p.weightKg;
+  const workouts = (workoutsAWeek(p) * (p.minutes / 60) * WORKOUT_METS * p.weightKg) / 7;
+  return { resting, everyday, walking, workouts, total: everyday + walking + workouts };
+}
 
 /** Weekly change in kg for each pace (losing weight, or gaining for muscle). */
 const LOSE_PER_WEEK: Record<Pace, number> = { easy: 0.25, steady: 0.5, faster: 0.75 };
 const GAIN_PER_WEEK: Record<Pace, number> = { easy: 0.1, steady: 0.25, faster: 0.35 };
 
-/** The least food a plan will ever suggest (kcal a day). */
-function minimumKcal(p: Profile, resting: number) {
-  const floor = p.sex === 'male' ? 1500 : p.sex === 'female' ? 1200 : 1350;
-  return Math.max(floor, Math.round(resting));
+/** The lowest healthy weight for a height (BMI 18.5). Plans never help anyone lose weight below it. */
+export const healthyMinKg = (heightCm: number) => 18.5 * (heightCm / 100) ** 2;
+
+/** The least food any plan suggests (kcal a day), whatever the goal. */
+export const foodFloor = (p: Pick<Profile, 'sex'>) => (p.sex === 'male' ? 1500 : p.sex === 'female' ? 1200 : 1350);
+
+/** The least food a weight-loss plan suggests: the floor, and never below resting energy. */
+export function minimumKcal(p: Pick<Profile, 'sex'>, resting: number) {
+  return Math.max(foodFloor(p), Math.round(resting));
 }
 
 export interface PersonalPlan {
@@ -50,14 +76,17 @@ export interface PersonalPlan {
 }
 
 export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
-  const resting = restingKcal(p);
-  const needs = resting * ACTIVITY[p.days];
+  const { resting, total: needs } = dailyBurn(p);
   const young = p.age < 18;
   let kcal = needs;
   let perWeek = 0;
   let softened = false;
 
-  const wantsLess = p.goal === 'lose' || (p.goalKg !== undefined && p.goalKg < p.weightKg && p.goal !== 'muscle');
+  // Already at (or under) the lowest healthy weight: no cutting, just healthy habits.
+  const lowest = healthyMinKg(p.heightCm);
+  const wantsLess = (p.goal === 'lose' || (p.goalKg !== undefined && p.goalKg < p.weightKg && p.goal !== 'muscle')) && p.weightKg > lowest + 0.5;
+  // Count towards the goal, but never below the lowest healthy weight.
+  const goalKg = p.goalKg !== undefined && p.goalKg < p.weightKg ? Math.max(p.goalKg, lowest) : p.goalKg;
   const wantsMore = p.goal === 'muscle';
 
   if (wantsLess && !young) {
@@ -67,12 +96,13 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
     // Never cut more than 25% of what the body needs (30% for a BMI of 30 or more, where a bigger
     // cut is still safe and normal).
     const bmi = p.weightKg / (p.heightCm / 100) ** 2;
-    const maxCut = needs * (bmi >= 30 ? 0.3 : 0.25);
+    const maxCut = Math.min(needs * (bmi >= 30 ? 0.3 : 0.25), (p.weightKg * 0.01 * KCAL_PER_KG) / 7);
     if (cut > maxCut) { cut = maxCut; softened = true; }
     kcal = needs - cut;
     const min = minimumKcal(p, resting);
     if (kcal < min) { kcal = Math.min(needs, min); softened = true; }
-    perWeek = -((needs - kcal) * 7) / KCAL_PER_KG;
+    kcal = Math.round(kcal / 10) * 10; // the number people see, so the goal date fits it exactly
+    perWeek = Math.min(0, -((needs - kcal) * 7) / KCAL_PER_KG);
     if (pace !== p.pace) softened = true;
   } else if (wantsMore) {
     const gain = GAIN_PER_WEEK[p.pace];
@@ -80,15 +110,20 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
     perWeek = gain;
   } else if (wantsLess && young) {
     softened = true; // still growing: no cutting food, just healthy habits
+  } else if (p.goal === 'lose') {
+    softened = true; // already at the lowest healthy weight: no cutting
   }
+
+  // Whatever the goal, never less than the floor (small or older people can come out very low).
+  if (kcal < foodFloor(p)) kcal = foodFloor(p);
 
   // Protein: about 1.6 g per kg (of the goal weight when losing), rounded to 5 g.
   const proteinBase = wantsLess && p.goalKg ? Math.max(p.goalKg, p.weightKg * 0.85) : p.weightKg;
   const proteinG = Math.round((proteinBase * 1.6) / 5) * 5;
 
   let goalDate: number | undefined;
-  if (p.goalKg !== undefined && perWeek !== 0) {
-    const diff = p.goalKg - p.weightKg;
+  if (goalKg !== undefined && perWeek !== 0) {
+    const diff = goalKg - p.weightKg;
     if (Math.sign(diff) === Math.sign(perWeek) && Math.abs(diff) >= 0.5) {
       const weeks = Math.abs(diff / perWeek);
       goalDate = from + Math.round(weeks * 7) * 86_400_000;
@@ -99,7 +134,7 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
     kcal: Math.round(kcal / 10) * 10,
     proteinG,
     steps: STEP_GOAL, // everyone aims for 10,000 a day
-    workoutsPerWeek: WORKOUTS_A_WEEK[p.days],
+    workoutsPerWeek: workoutsAWeek(p),
     minutes: p.minutes,
     perWeek: Math.round(perWeek * 100) / 100,
     goalDate,
@@ -107,24 +142,16 @@ export function makePlan(p: Profile, from = p.createdAt): PersonalPlan {
   };
 }
 
-/** Which starter workout plan fits the answers (a key from PLAN_TEMPLATES). */
-export function starterPlanKey(p: Profile): string {
-  if (p.place === 'homeNone' || p.place === 'outside') return 'home-no-equipment';
-  if (p.days === 'high') return 'push-pull-legs';
-  if (p.days === 'mid' && p.goal === 'muscle') return 'upper-lower';
-  return 'beginner-full-body';
-}
-
 /**
  * When the goal weight could be reached with a lower step goal (the plan counts on 10,000 a day).
- * Each step burns roughly 0.0005 kcal per kg of body weight. Returns undefined when it can't be
+ * Fewer steps burn less (see dailyBurn). Returns undefined when it can't be
  * worked out (no weight-loss goal), or Infinity when the fewer steps cancel out the weight loss.
  */
 export function goalDateWithSteps(p: Profile, steps: number): number | undefined {
   const plan = makePlan(p);
   if (!plan.goalDate || plan.perWeek >= 0 || p.goalKg === undefined) return undefined;
   if (steps >= STEP_GOAL) return plan.goalDate;
-  const lessKcalADay = (STEP_GOAL - steps) * 0.0005 * p.weightKg;
+  const lessKcalADay = dailyBurn(p).walking - dailyBurn(p, steps).walking;
   const perWeek = plan.perWeek + (lessKcalADay * 7) / KCAL_PER_KG;
   if (perWeek >= -0.01) return Infinity;
   const weeks = Math.abs((p.goalKg - p.weightKg) / perWeek);

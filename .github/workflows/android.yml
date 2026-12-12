@@ -36,7 +36,13 @@ jobs:
       - name: Check code
         run: |
           npx tsc --noEmit
+          npx tsc --noEmit -p tests
           npx expo lint
+
+      # The food goal maths, meal plans and food numbers are checked for thousands of different
+      # people. If any check fails, the app is NOT built, so a wrong number never reaches a phone.
+      - name: Check the numbers
+        run: npm test
 
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install

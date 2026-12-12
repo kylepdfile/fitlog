@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Chips } from '@/components/Choice';
 import { PhotoCard, PhotoGrid, PhotoTile, planPageStyles, QTitle, QuestionPage, Thumb } from '@/components/PlanPhotos';
 import { Button, toast } from '@/components/ui';
-import { useExName } from '@/lib/names';
+import { useEnergy, useExName } from '@/lib/names';
 import { kgTo, uid } from '@/lib/util';
 import { STEP_GOAL } from '@/plan/planMath';
 import type { PlanPhoto } from '@/plan/photos';
@@ -49,6 +49,7 @@ function firstAnswers(profile: Profile | null, made?: WorkoutAnswers): Draft {
 
 export default function WorkoutSetup() {
   const { t } = useTranslation();
+  const energy = useEnergy();
   const exName = useExName();
   const profile = useApp(s => s.profile);
   const made = useApp(s => s.plans.find(p => p.made)?.made);
@@ -187,8 +188,11 @@ export default function WorkoutSetup() {
   const whereText = answers.where.map(w => t(`planMaker.where.${w}`).toLowerCase()).join(', ');
 
   const save = () => {
+    const before = useApp.getState().settings.calorieGoal;
     useApp.getState().saveMadePlan({ ...plan, id: planId, made: { ...answers, goal, cardioPct } });
-    toast(t('planMaker.workoutSaved'));
+    // The food goal counts these workouts, so it may change: say so.
+    const after = useApp.getState().settings.calorieGoal;
+    toast(after !== before ? t('planMaker.workoutSavedFood', { food: energy.fmt(after) }) : t('planMaker.workoutSaved'));
     router.replace('/(tabs)/plans');
   };
 

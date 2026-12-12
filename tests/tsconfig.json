@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@/*": [
+        "../src/*"
+      ],
+      "@/assets/*": [
+        "../assets/*"
+      ]
+    }
+  },
+  "include": [
+    "./**/*.ts",
+    "../expo-env.d.ts"
+  ],
+  "exclude": []
+}

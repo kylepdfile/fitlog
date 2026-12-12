@@ -16,7 +16,7 @@ import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { dayKey, fmtInt, kgTo, toKg } from '@/lib/util';
 import { PhotoBackground } from '@/look/backgrounds';
-import { makePlan } from '@/plan/planMath';
+import { healthyMinKg, makePlan } from '@/plan/planMath';
 import type { Eating, Goal, Pace, Profile, Sex, TrainDays } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, maxWidth, photoTextShadow, radius, space } from '@/theme';
@@ -27,7 +27,7 @@ const STEPS = 4; // question pages before "building your plan"
 
 function toProfile(a: Answers, createdAt: number): Profile | null {
   if (!a.goal || !a.age || !a.heightCm || !a.weightKg || !a.sex || !a.days || !a.place || !a.minutes || !a.eating || !a.pace) return null;
-  return { goal: a.goal, age: a.age, heightCm: a.heightCm, weightKg: a.weightKg, goalKg: a.goalKg, sex: a.sex, days: a.days, place: a.place, minutes: a.minutes, eating: a.eating, pace: a.pace, createdAt };
+  return { goal: a.goal, age: a.age, heightCm: a.heightCm, weightKg: a.weightKg, goalKg: a.goalKg, sex: a.sex, days: a.days, place: a.place, minutes: a.minutes, workoutDays: a.workoutDays, eating: a.eating, pace: a.pace, createdAt };
 }
 
 export default function Welcome() {
@@ -58,6 +58,10 @@ export default function Welcome() {
       if (!a.heightCm || a.heightCm < 120 || a.heightCm > 230) return t('welcome.checkHeight');
       if (!a.weightKg || a.weightKg < 30 || a.weightKg > 300) return t('welcome.checkWeight');
       if (a.goalKg !== undefined && (a.goalKg < 30 || a.goalKg > 300)) return t('welcome.checkGoalWeight');
+      // Never help someone plan to get under a healthy weight for their height.
+      const lowest = healthyMinKg(a.heightCm);
+      if (a.goalKg !== undefined && a.goalKg < a.weightKg && a.goalKg < lowest - 0.05)
+        return t('welcome.goalTooLow', { w: `${kgTo(Math.ceil(lowest), weightUnit)} ${weightUnit}` });
       if (!a.sex) return t('welcome.pickBody');
     }
     if (step === 2 && !a.days) return t('welcome.answerAll');
@@ -210,7 +214,7 @@ function TrainStep({ a, set }: StepProps) {
       <QuestionBox title={t('welcome.daysQ')}>
         <Chips<TrainDays>
           value={a.days}
-          onChange={v => set({ days: v })}
+          onChange={v => set({ days: v, workoutDays: undefined })}
           options={[
             { value: 'low', label: t('welcome.days.low') },
             { value: 'mid', label: t('welcome.days.mid') },
@@ -316,6 +320,7 @@ function PlanPage({ answers, createdAt, viewing, onChange }: { answers: Answers;
     const s = useApp.getState();
     s.setProfile(profile);
     s.setSetting('calorieGoal', plan.kcal);
+    s.setSetting('autoKcal', plan.kcal);
     s.setSetting('proteinGoal', plan.proteinG);
     s.setSetting('stepGoal', plan.steps);
     s.setSetting('welcome', 'done');

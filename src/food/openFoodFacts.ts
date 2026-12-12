@@ -7,6 +7,7 @@
 import { Platform } from 'react-native';
 
 import type { Per100 } from '@/store/types';
+import { checkedKcal } from './energy';
 
 export interface FoodProduct {
   code: string; // barcode
@@ -45,10 +46,7 @@ export function toProduct(raw: Record<string, unknown>): FoodProduct | null {
   const carbs = num(n.carbohydrates_100g);
   const fat = num(n.fat_100g);
   // Calories: use kcal if given, else convert kJ (South African labels often only show kJ), else work it out from protein/carbs/fat.
-  let kcal = num(n['energy-kcal_100g']);
-  const kj = num(n['energy-kj_100g']) ?? num(n.energy_100g);
-  if (kcal === undefined && kj !== undefined) kcal = kj / 4.184;
-  if (kcal === undefined && protein !== undefined && carbs !== undefined && fat !== undefined) kcal = protein * 4 + carbs * 4 + fat * 9;
+  const kcal = checkedKcal(num(n['energy-kcal_100g']), num(n['energy-kj_100g']) ?? num(n.energy_100g), protein, carbs, fat, num(n.alcohol_100g), num(n.fiber_100g));
   const quantity = typeof raw.quantity === 'string' ? raw.quantity.trim() : undefined;
   const unitRaw = String(raw.product_quantity_unit ?? '').toLowerCase();
   const unit: 'g' | 'ml' = unitRaw === 'ml' || unitRaw === 'l' || /\d\s*(ml|l)\b/i.test(quantity ?? '') ? 'ml' : 'g';
