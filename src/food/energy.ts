@@ -30,3 +30,42 @@ export function checkedKcal(
   if (fromMacros !== undefined && fromMacros <= 900) return fromMacros;
   return undefined;
 }
+
+export type MacroName = 'protein' | 'carbs' | 'fat';
+
+/** Which of protein, carbs and fat are unknown (so they can be typed from the label). */
+export function missingMacros(v: { protein?: number; carbs?: number; fat?: number }): MacroName[] {
+  return (['protein', 'carbs', 'fat'] as const).filter(k => v[k] === undefined);
+}
+
+export type TypedEnergyCheck =
+  /** Can't check: the energy or one of protein, carbs and fat is missing. */
+  | { kind: 'unknown' }
+  | { kind: 'ok' }
+  /** Typed as kcal, but it only fits as kJ (the label's kJ number in the kcal box). `kcal` is the real kcal. */
+  | { kind: 'looksKj'; kcal: number }
+  /** Typed as kJ, but it only fits as kcal. `kcal` is the real kcal. */
+  | { kind: 'looksKcal'; kcal: number }
+  /** Doesn't fit either way. `fromMacros` is what protein, carbs and fat add up to (kcal). */
+  | { kind: 'mismatch'; fromMacros: number };
+
+/**
+ * Checks an energy number typed from a label (per 100 g/ml) against the protein, carbs and fat.
+ * Labels show kJ and kcal, and it's easy to type the wrong one: 80 kJ typed as 80 kcal is 4x too
+ * much. Uses the same rule as checkedKcal (within 25%, or 25 kcal for small numbers).
+ */
+export function checkTypedEnergy(
+  typed: number | undefined,
+  typedIn: 'kcal' | 'kJ',
+  macros: { protein?: number; carbs?: number; fat?: number },
+): TypedEnergyCheck {
+  const { protein, carbs, fat } = macros;
+  if (typed === undefined || protein === undefined || carbs === undefined || fat === undefined) return { kind: 'unknown' };
+  const fromMacros = protein * 4 + carbs * 4 + fat * 9;
+  const fits = (kcal: number) => Math.abs(kcal - fromMacros) <= Math.max(25, fromMacros * 0.25);
+  const asKcal = typedIn === 'kJ' ? typed / 4.184 : typed;
+  const other = typedIn === 'kJ' ? typed : typed / 4.184; // the same number read as the other unit
+  if (fits(asKcal)) return { kind: 'ok' };
+  if (fits(other)) return typedIn === 'kcal' ? { kind: 'looksKj', kcal: other } : { kind: 'looksKcal', kcal: other };
+  return { kind: 'mismatch', fromMacros };
+}

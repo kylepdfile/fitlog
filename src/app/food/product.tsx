@@ -5,14 +5,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from 'react-native';
 
-import { Big, Button, Card, CardTitle, Field, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
+import { Big, Button, Card, CardTitle, confirm, Field, Grow, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { commonById } from '@/food/common';
+import { checkTypedEnergy, missingMacros } from '@/food/energy';
 import { defaultMeal, findFood, isMeal, MEALS } from '@/food/meals';
 import { cachedProduct, forAmount, productByBarcode, rememberProduct, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
-import { fmtInt, kcalTo } from '@/lib/util';
-import type { Meal, Per100 } from '@/store/types';
+import { fmtInt, kcalTo, toKcal } from '@/lib/util';
+import type { EnergyUnit, Meal, Per100 } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, space } from '@/theme';
 
@@ -34,8 +35,19 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
   const [amount, setAmount] = useState<number | undefined>(startAmount ?? product.servingG ?? 100);
   const [per100, setPer100] = useState<Per100>(product.per100);
   const energy = useEnergy();
-  // The energy box shows exactly what was typed (in kJ or kcal); per100 keeps it in kcal.
+  // The energy box shows exactly what was typed, in kJ or kcal (its own switch, so it can be typed
+  // just as the label shows it); per100 keeps it in kcal.
+  const [inUnit, setInUnit] = useState<EnergyUnit>(energy.unit);
   const [energyIn, setEnergyIn] = useState(product.per100.kcal === undefined ? undefined : Math.round(kcalTo(product.per100.kcal, energy.unit)));
+  const setEnergy = (v: number | undefined, u: EnergyUnit) => {
+    setEnergyIn(v);
+    setInUnit(u);
+    setPer100(p => ({ ...p, kcal: v === undefined ? undefined : toKcal(v, u) }));
+  };
+  // Does the energy fit the protein, carbs and fat? (Catches the label's kJ typed as kcal.)
+  const check = checkTypedEnergy(energyIn, inUnit, per100);
+  const missing = missingMacros(per100);
+  const typedText = energyIn === undefined ? '' : `${fmtInt(energyIn, deviceLocale())} ${inUnit}`;
   const [meal, setMeal] = useState<Meal>(startMeal);
   const loc = deviceLocale();
   const unit = product.unit;
@@ -43,9 +55,20 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
   const total = forAmount(per100, amount ?? 0);
   const setP = (k: keyof Per100) => (v: number | undefined) => setPer100(p => ({ ...p, [k]: v }));
 
-  const add = () => {
+  const add = async () => {
     if (!amount) return toast(t('food.typeAmount'));
-    if (per100.kcal === undefined) return toast(t('food.typeKcal', { unit, energy: energy.unit }));
+    if (per100.kcal === undefined) return toast(t('food.typeKcal', { unit, energy: inUnit }));
+    let use = per100;
+    if (check.kind === 'looksKj' || check.kind === 'looksKcal') {
+      const fixed = Math.round(check.kcal);
+      const yes = await confirm(
+        t(check.kind === 'looksKj' ? 'food.confirmKj' : 'food.confirmKcal', { typed: typedText, kcal: fixed }),
+        t('food.useKcal', { kcal: fixed }),
+        t('food.keepTyped', { typed: typedText }),
+      );
+      if (yes) use = { ...per100, kcal: check.kcal };
+    }
+    const total = forAmount(use, amount);
     addFood({
       name: product.name,
       brand: product.brand,
@@ -56,7 +79,7 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
       fat: total.fat,
       amount,
       unit,
-      per100,
+      per100: use,
       meal,
     });
     toast(t('food.added', { name: product.name, meal: t(`today.meals.${meal}`) }));
@@ -105,23 +128,27 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
         {per100.kcal === undefined && (
           <Tag accent>{t('food.noCalories')}</Tag>
         )}
-        <Row wrap gap={space.md}>
-          <Field label={t('food.energy', { unit: energy.unit })}>
-            <NumberInput
-              decimal
-              value={energyIn}
-              onChange={v => {
-                setEnergyIn(v);
-                setPer100(p => ({ ...p, kcal: v === undefined ? undefined : energy.fromInput(v) }));
-              }}
-              accessibilityLabel={t('food.energy', { unit: energy.unit })}
+        <Field label={t('food.energy', { unit: inUnit })}>
+          <Row>
+            <Grow>
+              <NumberInput decimal value={energyIn} onChange={v => setEnergy(v, inUnit)} accessibilityLabel={t('food.energy', { unit: inUnit })} />
+            </Grow>
+            {/* Same number, other unit: type it just as the label shows it (kJ or kcal). */}
+            <Segmented<EnergyUnit>
+              value={inUnit}
+              onChange={u => setEnergy(energyIn, u)}
+              options={[
+                { value: 'kJ', label: 'kJ' },
+                { value: 'kcal', label: 'kcal' },
+              ]}
+              style={{ width: 130, marginBottom: 0 }}
             />
-          </Field>
+          </Row>
+        </Field>
+        <Row wrap gap={space.md}>
           <Field label={t('food.protein')}>
             <NumberInput decimal value={per100.protein} onChange={setP('protein')} accessibilityLabel={t('food.protein')} />
           </Field>
-        </Row>
-        <Row wrap gap={space.md}>
           <Field label={t('food.carbs')}>
             <NumberInput decimal value={per100.carbs} onChange={setP('carbs')} accessibilityLabel={t('food.carbs')} />
           </Field>
@@ -129,6 +156,24 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
             <NumberInput decimal value={per100.fat} onChange={setP('fat')} accessibilityLabel={t('food.fat')} />
           </Field>
         </Row>
+        {(check.kind === 'looksKj' || check.kind === 'looksKcal') && (
+          <Card style={{ borderColor: colors.accent, marginBottom: space.md }}>
+            <Txt style={{ marginBottom: space.sm }}>
+              {t(check.kind === 'looksKj' ? 'food.looksKj' : 'food.looksKcal', { typed: typedText, kcal: Math.round(check.kcal) })}
+            </Txt>
+            <Button small title={t(check.kind === 'looksKj' ? 'food.itsKj' : 'food.itsKcal')} onPress={() => setEnergy(energyIn, check.kind === 'looksKj' ? 'kJ' : 'kcal')} />
+          </Card>
+        )}
+        {check.kind === 'mismatch' && (
+          <Txt small style={{ color: colors.accent, marginBottom: space.sm }}>
+            {t('food.mismatch', { kcal: Math.round(check.fromMacros) })}
+          </Txt>
+        )}
+        {missing.length > 0 && (
+          <Txt small style={{ color: colors.accent, marginBottom: space.sm }}>
+            {t('food.missing', { count: missing.length, list: missing.map(m => t(`food.macroNames.${m}`)).join(', ') })}
+          </Txt>
+        )}
         <Txt muted small>
           {t('food.sourceNote')}
         </Txt>

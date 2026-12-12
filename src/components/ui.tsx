@@ -233,9 +233,9 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange, style }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={styles.seg} accessibilityRole="tablist">
+    <View style={[styles.seg, style]} accessibilityRole="tablist">
       {options.map(o => (
         <Pressable
           key={o.value}

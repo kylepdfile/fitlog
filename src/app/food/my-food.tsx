@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, confirm, Field, Input, NumberInput, Screen, toast, Txt } from '@/components/ui';
+import { Button, Card, confirm, Field, Grow, Input, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
 import { defaultMeal, isMeal } from '@/food/meals';
 import { useEnergy } from '@/lib/names';
-import { kcalTo } from '@/lib/util';
+import { kcalTo, toKcal } from '@/lib/util';
+import type { EnergyUnit } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { space } from '@/theme';
 
@@ -23,12 +24,14 @@ export default function MyFoodScreen() {
   const [portion, setPortion] = useState(existing?.portion ?? '');
   const [energyIn, setEnergyIn] = useState<number | undefined>(existing ? Math.round(kcalTo(existing.kcal, energy.unit)) : undefined);
   const [protein, setProtein] = useState<number | undefined>(existing?.protein);
+  // Typed just as the label shows it, in kJ or kcal (its own switch).
+  const [inUnit, setInUnit] = useState<EnergyUnit>(energy.unit);
   const mealName = t(`today.meals.${meal}`);
 
   const save = (andAdd: boolean) => {
     if (!name.trim()) return toast(t('food.myFood.typeName'));
     if (!energyIn) return toast(t('food.myFood.typeEnergy'));
-    const kcal = Math.round(energy.fromInput(energyIn));
+    const kcal = Math.round(toKcal(energyIn, inUnit));
     saveMyFood({ id: existing?.id, name: name.trim(), portion: portion.trim(), kcal, protein });
     if (andAdd) {
       addFood({ name: name.trim(), kcal, protein, meal });
@@ -57,8 +60,22 @@ export default function MyFoodScreen() {
         <Field label={t('food.myFood.portion')}>
           <Input value={portion} onChangeText={setPortion} placeholder={t('food.myFood.portionPlaceholder')} accessibilityLabel={t('food.myFood.portion')} maxLength={40} />
         </Field>
-        <Field label={t('food.myFood.energy', { unit: energy.unit })}>
-          <NumberInput value={energyIn} onChange={setEnergyIn} accessibilityLabel={t('food.myFood.energy', { unit: energy.unit })} />
+        <Field label={t('food.myFood.energy', { unit: inUnit })}>
+          <Row>
+            <Grow>
+              <NumberInput value={energyIn} onChange={setEnergyIn} accessibilityLabel={t('food.myFood.energy', { unit: inUnit })} />
+            </Grow>
+            {/* Type it just as the label shows it (kJ or kcal). */}
+            <Segmented<EnergyUnit>
+              value={inUnit}
+              onChange={setInUnit}
+              options={[
+                { value: 'kJ', label: 'kJ' },
+                { value: 'kcal', label: 'kcal' },
+              ]}
+              style={{ width: 130, marginBottom: 0 }}
+            />
+          </Row>
         </Field>
         <Field label={t('food.myFood.protein')}>
           <NumberInput decimal value={protein} onChange={setProtein} accessibilityLabel={t('food.myFood.protein')} />
