@@ -29,6 +29,14 @@ export function newEntry(ex: Exercise, sets = ex.kind === 'cardio' ? 1 : 3, targ
   return { id: uid(), exerciseId: ex.id, sets: list };
 }
 
+/** A plan day's name and exercise blocks, ready to start (undefined if the plan or day is gone). */
+export function planDayWorkout(planId: string, dayId: string) {
+  const { plans, customExercises } = useApp.getState();
+  const day = plans.find(p => p.id === planId)?.days.find(d => d.id === dayId);
+  if (!day) return undefined;
+  return { name: day.name, entries: day.items.map(it => newEntry(findExercise(it.exerciseId, customExercises), it.sets, it.reps)) };
+}
+
 export function useStartWorkout() {
   const { t } = useTranslation();
   const start = useCallback(
@@ -41,15 +49,8 @@ export function useStartWorkout() {
   );
   const startPlanDay = useCallback(
     (planId: string, dayId: string) => {
-      const { plans, customExercises } = useApp.getState();
-      const day = plans.find(p => p.id === planId)?.days.find(d => d.id === dayId);
-      if (!day) return;
-      start(
-        day.name,
-        day.items.map(it => newEntry(findExercise(it.exerciseId, customExercises), it.sets, it.reps)),
-        planId,
-        dayId,
-      );
+      const day = planDayWorkout(planId, dayId);
+      if (day) start(day.name, day.entries, planId, dayId);
     },
     [start],
   );

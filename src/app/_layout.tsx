@@ -1,4 +1,4 @@
-// The frame around the whole app: loads saved data, sets the language, runs the timers, cloud sync, step counting, reminders and badge celebrations, shows pop-up messages.
+// The frame around the whole app: loads saved data, sets the language, runs the timers, cloud sync, step counting, reminders, badge celebrations and home screen widgets, shows pop-up messages.
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -16,6 +16,7 @@ import { StepsEngine } from '@/health/StepsEngine';
 import { SyncEngine } from '@/sync/SyncEngine';
 import { TimerEngine } from '@/timers/TimerEngine';
 import { colors } from '@/theme';
+import { WidgetEngine } from '@/widgets/update';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -50,6 +51,7 @@ export default function RootLayout() {
         <Stack.Screen name="plan/[id]" />
         <Stack.Screen name="guide/[id]" />
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+        <Stack.Screen name="start-workout" options={{ animation: 'none' }} />
       </Stack>
       <TimerEngine />
       <SyncEngine />
@@ -57,6 +59,7 @@ export default function RootLayout() {
       <ReminderEngine />
       <BadgeEngine />
       <ChallengeEngine />
+      <WidgetEngine />
       <ToastHost />
     </ThemeProvider>
     </KeyboardProvider>
