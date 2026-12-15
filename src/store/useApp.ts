@@ -8,14 +8,14 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
-import { rebuildMealPlan } from '@/plan/mealPlan';
+import { rebuildMealPlan, withTotals } from '@/plan/mealPlan';
 import { planGoalUpdate } from '@/plan/planGoal';
 import { makePlan } from '@/plan/planMath';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
 import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
 
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 
 function defaultSettings(): Settings {
   const loc = getLocales()[0];
@@ -527,6 +527,14 @@ export const useApp = create<AppState>()(
           for (const k of allKeys({ ...freshData(), ...s })) {
             s.sync.stamps[k] = now;
             s.sync.dirty[k] = 1;
+          }
+        }
+        // 1.7.2: meal totals now add up the same way as the food diary, so work out the saved plan's totals again.
+        if (version < 3 && s.mealPlan) {
+          s.mealPlan = { ...s.mealPlan, days: s.mealPlan.days.map(day => day.map(withTotals)) };
+          if (version >= 2 && s.sync) {
+            s.sync.stamps.mealPlan = Math.max(Date.now(), (s.sync.stamps.mealPlan ?? 0) + 1);
+            s.sync.dirty.mealPlan = 1;
           }
         }
         return s;

@@ -18,7 +18,6 @@ import {
   itemInfo,
   kcalForMeal,
   mealItemsText,
-  mealNums,
   newItem,
   sizeIdea,
   stepItem,
@@ -133,7 +132,7 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
     onClose();
   };
   const back = () => (adding ? setAdding(false) : onClose());
-  const n = mealNums(meal.items);
+  const n = withTotals(meal);
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={back}>
@@ -219,9 +218,9 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
                   <View style={st.macros}>
                     {[
                       [String(energy.show(n.kcal)), energy.unit],
-                      [`${Math.round(n.protein)} g`, t('mealEdit.protein')],
-                      [`${Math.round(n.carbs)} g`, t('mealEdit.carbs')],
-                      [`${Math.round(n.fat)} g`, t('mealEdit.fat')],
+                      [`${n.protein} g`, t('mealEdit.protein')],
+                      [`${n.carbs ?? 0} g`, t('mealEdit.carbs')],
+                      [`${n.fat ?? 0} g`, t('mealEdit.fat')],
                     ].map(([v, l]) => (
                       <View key={l} style={st.macro}>
                         <Text style={st.macroNum}>{v}</Text>

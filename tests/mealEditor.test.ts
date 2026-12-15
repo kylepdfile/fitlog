@@ -84,12 +84,12 @@ test('the numbers shown are the numbers "I ate it" adds, for everyday and own fo
       { food: 'own', g: 40, own: { name: 'Granola (Brand)', unit: 'g', per100: { kcal: 450, protein: 10, carbs: 60, fat: 18 } } },
     ],
   });
-  // 3 eggs 214.5 + 4 slices 296.4 + 2 rusks 280 + 40 g granola 180
+  // 3 eggs 215 + 4 slices 296 + 2 rusks 280 + 40 g granola 180 (each rounded, like the diary)
   assert.equal(m.kcal, 971);
   assert.equal(m.protein, Math.round(18.9 + 15.6 + 5 + 4));
   const foods = mealToFoods(m, 'x');
   assert.equal(foods.length, 4);
-  assert.ok(Math.abs(foods.reduce((s, f) => s + f.kcal, 0) - m.kcal) <= m.items.length);
+  assert.equal(foods.reduce((s, f) => s + f.kcal, 0), m.kcal, 'the plan shows exactly what the diary will count');
   assert.equal(foods[2].kcal, 280);
   assert.equal(foods[2].amount, undefined, 'portion foods have no grams');
   assert.equal(foods[3].amount, 40);
@@ -178,4 +178,20 @@ test('a new food goal keeps the meals someone changed by hand', () => {
   assert.deepEqual(next.days[2][0], mine);
   assert.ok(off(next.days[2], 2400) <= 0.06, `day 3 ${dayTotals(next.days[2]).kcal} vs 2400`);
   assert.ok(!next.days[1].some(m => m.custom));
+});
+
+test('A planned day adds up to exactly what "Calories eaten" shows once it is all eaten', () => {
+  for (const pattern of ['three', 'snacks', 'five'] as const) {
+    for (const target of [1400, 1800, 2150, 2600, 3200]) {
+      const plan = buildMealPlan({ ...A, pattern }, target);
+      for (const day of plan.days) {
+        const planned = day.reduce((s, m) => s + m.kcal, 0);
+        const logged = day.flatMap(m => mealToFoods(m, 'x')).reduce((s, f) => s + f.kcal, 0);
+        assert.equal(planned, logged, `${pattern} ${target}`);
+        const plannedP = day.reduce((s, m) => s + m.protein, 0);
+        const loggedP = day.flatMap(m => mealToFoods(m, 'x')).reduce((s, f) => s + (f.protein ?? 0), 0);
+        assert.ok(Math.abs(plannedP - loggedP) <= day.length * 0.5 + 0.01, 'protein within rounding');
+      }
+    }
+  }
 });

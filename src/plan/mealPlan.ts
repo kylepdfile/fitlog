@@ -453,10 +453,12 @@ export function mealNums(items: MealItem[]): Nums {
   }, nums());
 }
 
-/** The meal with its totals worked out again from its foods. */
+/** The meal with its totals worked out again from its foods. Added up from the foods exactly as they go into
+ *  the food diary (each one rounded on its own), so the plan and "Calories eaten" always show the same number. */
 export function withTotals(m: PlanMeal): PlanMeal {
-  const n = mealNums(m.items);
-  return { ...m, kcal: Math.round(n.kcal), protein: Math.round(n.protein), carbs: Math.round(n.carbs), fat: Math.round(n.fat) };
+  const foods = mealToFoods(m, '');
+  const add = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => Math.round(foods.reduce((s, f) => s + (f[k] ?? 0), 0));
+  return { ...m, kcal: add('kcal'), protein: add('protein'), carbs: add('carbs'), fat: add('fat') };
 }
 
 const FRACTION: Record<number, string> = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
