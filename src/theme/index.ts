@@ -16,6 +16,7 @@ export const colors = {
   good: '#53c556',
   goodInk: '#0b1a0c',
   critical: '#eb6263',
+  warn: '#f2b33d', // warnings that aren't dangerous (too little food, low protein)
   tooltip: '#0b0c0f',
   glass: 'rgba(17,19,24,0.7)', // see-through cards on top of the background photo
   glassLine: 'rgba(255,255,255,0.12)',

@@ -3,7 +3,7 @@
 // update that improves the maths, and after they make a workout plan with a different number of
 // days. A goal they typed themselves is never changed. A meal plan made for the old goal is
 // rebuilt for the new one (same answers).
-import { buildMealPlan } from './mealPlan';
+import { rebuildMealPlan } from './mealPlan';
 import { kcalBounds, makePlan, restingKcal } from './planMath';
 import type { AppData, MealPlan, Profile } from '@/store/types';
 
@@ -42,6 +42,6 @@ export function planGoalUpdate(d: Pick<AppData, 'profile' | 'settings' | 'mealPl
   const auto = d.settings.autoKcal ?? (oldPlanKcals(p).includes(goal) ? goal : undefined);
   if (auto === undefined || goal !== auto) return null; // their own number: leave it
   if (fresh === goal && d.settings.autoKcal === fresh) return null;
-  const mealPlan = d.mealPlan && d.mealPlan.kcal !== fresh && d.mealPlan.kcal === goal ? buildMealPlan(d.mealPlan.answers, fresh) : undefined;
+  const mealPlan = d.mealPlan && d.mealPlan.kcal !== fresh && d.mealPlan.kcal === goal ? rebuildMealPlan(d.mealPlan, fresh) : undefined;
   return { calorieGoal: fresh, mealPlan };
 }

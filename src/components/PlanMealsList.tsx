@@ -1,20 +1,27 @@
-// The meals from the meal plan for one day, with a photo each, "I ate it" (today only) and "Swap".
+// The meals from the meal plan for one day, with a photo each, "I ate it" (today only) and "Change"
+// (opens the meal editor). Above them: the day against the food goal, with warnings once someone
+// has changed meals by hand.
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { dayKey } from '@/lib/util';
 import { useEnergy } from '@/lib/names';
-import { ideaPhoto, mealItemsText, mealToFoods, swapMeal } from '@/plan/mealPlan';
+import { dayChecks, fitOtherMeals, ideaPhoto, mealItemsText, mealToFoods } from '@/plan/mealPlan';
 import { dayLog, useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
+import { DayBar, DayWarnings } from './DayCheck';
+import { MealEditor } from './MealEditor';
 import { Thumb } from './PlanPhotos';
-import { toast } from './ui';
+import { Tag, toast } from './ui';
 
 export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean }) {
   const { t } = useTranslation();
   const energy = useEnergy();
   const plan = useApp(s => s.mealPlan);
   const days = useApp(s => s.days);
+  const proteinGoal = useApp(s => s.settings.proteinGoal);
+  const [editing, setEditing] = useState<number | null>(null);
   if (!plan) return null;
   const meals = plan.days[day] ?? [];
   const today = dayKey();
@@ -25,16 +32,22 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
     useApp.getState().addFoods(mealToFoods(meals[i], `${today}#${i}`));
     toast(t('plans.ateAdded'));
   };
-  const swap = (i: number) => {
-    // Meals already eaten today stay as they are; the others make the day add up again.
-    const done = new Set(isToday ? meals.map((_, k) => k).filter(k => eaten.has(`${today}#${k}`)) : []);
-    const next = swapMeal(plan, day, i, done);
-    if (!next) return toast(t('plans.noSwap'));
+  // Meals already eaten today stay exactly as they are.
+  const done = new Set(isToday ? meals.map((_, k) => k).filter(k => eaten.has(`${today}#${k}`)) : []);
+  const fit = () => {
+    const next = fitOtherMeals(plan, meals, done);
     useApp.getState().replacePlanDay(day, next);
+    const off = dayChecks(next, plan.kcal, 0).some(c => c.kind === 'over' || c.kind === 'under');
+    toast(t(off ? 'mealEdit.fitCant' : 'mealEdit.fitDone'));
   };
+  // Made by the app, the day already fits; warnings only matter once meals were changed by hand.
+  const changed = meals.some(m => m.custom);
 
   return (
     <View>
+      <DayBar meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} />
+      {changed && <DayWarnings meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} onFix={fit} />}
+      {editing !== null && <MealEditor day={day} index={editing} eaten={done} onClose={() => setEditing(null)} />}
       {meals.map((m, i) => {
         const done = isToday && eaten.has(`${today}#${i}`);
         const name = ideaName(m.idea);
@@ -46,14 +59,19 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
               <Text style={st.name} numberOfLines={2}>
                 {name}
               </Text>
+              {m.custom && (
+                <View style={{ alignSelf: 'flex-start', marginVertical: 2 }}>
+                  <Tag accent>{t('mealEdit.yourWay')}</Tag>
+                </View>
+              )}
               <Text style={st.items} numberOfLines={2}>
                 {mealItemsText(m)}
               </Text>
-              <Text style={st.muted}>{energy.fmt(m.kcal)}</Text>
+              <Text style={st.muted}>{t('mealEdit.kcalProtein', { food: energy.fmt(m.kcal), g: m.protein })}</Text>
             </View>
             {!done && (
-              <Pressable accessibilityRole="button" accessibilityLabel={t('plans.swapLabel', { name })} onPress={() => swap(i)} style={st.ghost} hitSlop={4}>
-                <Text style={st.ghostText}>{t('plans.swap')}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('plans.changeLabel', { name })} onPress={() => setEditing(i)} style={st.ghost} hitSlop={4}>
+                <Text style={st.ghostText}>{t('plans.change')}</Text>
               </Pressable>
             )}
             {isToday &&

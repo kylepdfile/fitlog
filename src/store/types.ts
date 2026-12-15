@@ -100,13 +100,34 @@ export interface MealAnswers {
   pattern: EatPattern;
 }
 
+/** A food of your own in a plan meal: numbers per 100 g/ml (scanned or searched foods) or per portion (foods you typed in). */
+export interface PlanOwnFood {
+  name: string;
+  unit?: 'g' | 'ml';
+  per100?: Per100;
+  /** For a food typed in by portion: what one portion is, and its numbers. */
+  portion?: string;
+  each?: Per100;
+}
+
+/** One food in a plan meal. */
+export interface MealItem {
+  food: string; // an everyday food id (src/food/common.ts), or 'own' (see `own`)
+  g: number; // grams or ml; for an own food counted in portions (`own.each`): how many portions
+  own?: PlanOwnFood;
+}
+
 /** One meal in the meal plan: an idea (e.g. "Chicken curry with rice") with amounts that fit the day. */
 export interface PlanMeal {
   idea: string;
   slot: Meal;
-  items: { food: string; g: number }[]; // food = an everyday food id (src/food/common.ts)
+  items: MealItem[];
   kcal: number;
   protein: number;
+  carbs?: number;
+  fat?: number;
+  /** Changed by hand in the meal editor: the app never resizes it to fit the day. */
+  custom?: boolean;
 }
 
 export interface MealPlan {

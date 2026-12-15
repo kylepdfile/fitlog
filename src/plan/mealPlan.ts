@@ -3,7 +3,7 @@
 // (the number on the welcome graph). Meals are built from FitLog's everyday foods, so
 // "I ate it" can add them to the food diary with real numbers.
 import { commonById, commonToFood } from '@/food/common';
-import type { EatPattern, FoodAvoid, FoodItem, FoodLike, Meal, MealAnswers, MealLike, MealPlan, PlanMeal } from '@/store/types';
+import type { EatPattern, FoodAvoid, FoodItem, FoodLike, Meal, MealAnswers, MealLike, MealPlan, Per100, MealItem, PlanMeal } from '@/store/types';
 import type { PlanPhoto } from './photos';
 
 type Slot = 'b' | 'l' | 'd' | 's';
@@ -137,6 +137,8 @@ function pool(slot: Slot, a: MealAnswers, all = false): Idea[] {
 const PIECES: Record<string, [step: number, most: number]> = {
   egg: [1, 4], 'brown-bread': [1, 4], banana: [1, 2], apple: [1, 1], pancake: [1, 4], wrap: [1, 2], burger: [1, 2],
   pizza: [1, 4], chicken: [1, 3], fish: [1, 2], yoghurt: [1, 2], avocado: [0.5, 1], potato: [0.5, 3], steak: [0.25, 1.5],
+  // Not in any ready-made meal, but counted in pieces when someone adds them in the meal editor.
+  toast: [1, 4], orange: [1, 2], rusk: [1, 3], muffin: [1, 2], vetkoek: [1, 2], sandwich: [1, 2], 'protein-bar': [1, 2], biscuit: [1, 4], chocolate: [0.5, 2],
 };
 // The most of a food (g or ml) in one meal; anything not listed: 450.
 const MOST_G: Record<string, number> = {
@@ -152,7 +154,7 @@ const MAIN_COMFY = 1.6;
 /** The most a snack may be (kcal). */
 const SNACK_MOST = 350;
 
-const kcalOfItems = (items: PlanMeal['items']) => items.reduce((s, it) => s + ((commonById(it.food)?.kcal ?? 0) * it.g) / 100, 0);
+const kcalOfItems = (items: MealItem[]) => mealNums(items).kcal;
 
 /** A meal from an idea, sized as close to the target as its foods allow. */
 function sized(idea: Idea, a: MealAnswers, slot: Slot, targetKcal: number, maxF = MAIN_MAX, hardMax = Infinity): PlanMeal {
@@ -207,8 +209,7 @@ function sized(idea: Idea, a: MealAnswers, slot: Slot, targetKcal: number, maxF 
   }
   // Keep the order the idea lists its foods in.
   const items = parts.map(([id]) => [...pieceItems, ...gramItems].find(it => it.food === id)!);
-  const protein = items.reduce((s, it) => s + ((commonById(it.food)?.protein ?? 0) * it.g) / 100, 0);
-  return { idea: idea.id, slot: MEAL_OF[slot], items, kcal: Math.round(kcalOfItems(items)), protein: Math.round(protein) };
+  return withTotals({ idea: idea.id, slot: MEAL_OF[slot], items, kcal: 0, protein: 0 });
 }
 
 const ideaById = (id: string) => IDEAS.find(i => i.id === id);
@@ -239,7 +240,7 @@ function fitDay(meals: PlanMeal[], a: MealAnswers, target: number, fixed: Set<nu
     if (Math.abs(diff) <= target * 0.01) break;
     const movable = out
       .map((m, i) => ({ m, i, idea: ideaById(m.idea) }))
-      .filter(x => x.m.slot !== 'snack' && !fixed.has(x.i) && x.idea)
+      .filter(x => x.m.slot !== 'snack' && !x.m.custom && !fixed.has(x.i) && x.idea)
       .map(x => {
         const [small, big] = sizeRange(x.idea!, a, slotOf(x.m), maxF, mealMost(target));
         const most = Math.min(big, mealMost(target));
@@ -287,7 +288,7 @@ function evenOut(meals: PlanMeal[], a: MealAnswers, target: number, start: numbe
   while (added < 5 && target - total(out) > target * 0.04 && addSnack()) out = fitDay(out, a, target, fixed);
   // Over (a low target): drop the biggest snack.
   while (total(out) - target > target * 0.03) {
-    const snacks = out.map((m, i) => ({ m, i })).filter(x => x.m.slot === 'snack' && x.i > lastFixed);
+    const snacks = out.map((m, i) => ({ m, i })).filter(x => x.m.slot === 'snack' && !x.m.custom && x.i > lastFixed);
     if (!snacks.length || out.length <= 2) break;
     const biggest = snacks.reduce((x, y) => (y.m.kcal > x.m.kcal ? y : x));
     out = fitDay(out.filter((_, i) => i !== biggest.i), a, target, fixed);
@@ -360,13 +361,9 @@ export function swapMeal(plan: MealPlan, day: number, index: number, eaten: Set<
 export function mealItemsText(m: PlanMeal): string {
   return m.items
     .map(it => {
-      const f = commonById(it.food);
-      if (!f) return null;
-      if (PIECES[it.food]) {
-        const n = Math.round((it.g / f.g) * 4) / 4;
-        return `${n} × ${f.name}`;
-      }
-      return `${it.g} ${f.unit} ${f.name}`;
+      if (!it.own && !commonById(it.food)) return null;
+      const { name, unit } = itemInfo(it);
+      return unit === 'g' || unit === 'ml' ? `${itemAmount(it)} ${name}` : `${itemAmount(it)} × ${name}`;
     })
     .filter(Boolean)
     .join(' · ');
@@ -378,6 +375,21 @@ export const ideaPhoto = (id: string): PlanPhoto => IDEAS.find(i => i.id === id)
 export function mealToFoods(m: PlanMeal, tag: string): Omit<FoodItem, 'id' | 'time'>[] {
   const out: Omit<FoodItem, 'id' | 'time'>[] = [];
   for (const it of m.items) {
+    if (it.own) {
+      const { name, unit, nums } = itemInfo(it);
+      const counted = unit !== 'g' && unit !== 'ml';
+      out.push({
+        name,
+        kcal: Math.round(nums.kcal),
+        protein: Math.round(nums.protein * 10) / 10,
+        carbs: Math.round(nums.carbs * 10) / 10,
+        fat: Math.round(nums.fat * 10) / 10,
+        ...(counted ? {} : { amount: Math.round(it.g), unit: unit as 'g' | 'ml', per100: it.own.per100 }),
+        meal: m.slot,
+        planMeal: tag,
+      });
+      continue;
+    }
     const f = commonById(it.food);
     if (!f) continue;
     out.push({ ...commonToFood(f, it.g / f.g), meal: m.slot, planMeal: tag });
@@ -406,3 +418,167 @@ export const MEAL_LIKES: { v: MealLike; photo: PlanPhoto }[] = [
   { v: 'burger', photo: 'burger' }, { v: 'stirfry', photo: 'stirfry' }, { v: 'pizza', photo: 'pizza' },
 ];
 export const IDEA_IDS = IDEAS.map(i => i.id);
+
+// ---------- The meal editor: change any meal to exactly what you want ----------
+
+export interface Nums {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+const nums = (p?: Per100 | null, times = 1): Nums => ({
+  kcal: (p?.kcal ?? 0) * times,
+  protein: (p?.protein ?? 0) * times,
+  carbs: (p?.carbs ?? 0) * times,
+  fat: (p?.fat ?? 0) * times,
+});
+
+/** The name, unit ('portion' for foods counted in portions) and numbers of one food in a plan meal. */
+export function itemInfo(it: MealItem): { name: string; unit: 'g' | 'ml' | 'portion' | 'piece'; nums: Nums } {
+  if (it.own) {
+    if (it.own.each) return { name: it.own.name, unit: 'portion', nums: nums(it.own.each, it.g) };
+    return { name: it.own.name, unit: it.own.unit ?? 'g', nums: nums(it.own.per100, it.g / 100) };
+  }
+  const f = commonById(it.food);
+  if (!f) return { name: it.food, unit: 'g', nums: nums() };
+  return { name: f.name, unit: PIECES[it.food] ? 'piece' : f.unit, nums: nums(f, it.g / 100) };
+}
+
+/** Everything in a meal added up. */
+export function mealNums(items: MealItem[]): Nums {
+  return items.reduce<Nums>((s, it) => {
+    const n = itemInfo(it).nums;
+    return { kcal: s.kcal + n.kcal, protein: s.protein + n.protein, carbs: s.carbs + n.carbs, fat: s.fat + n.fat };
+  }, nums());
+}
+
+/** The meal with its totals worked out again from its foods. */
+export function withTotals(m: PlanMeal): PlanMeal {
+  const n = mealNums(m.items);
+  return { ...m, kcal: Math.round(n.kcal), protein: Math.round(n.protein), carbs: Math.round(n.carbs), fat: Math.round(n.fat) };
+}
+
+const FRACTION: Record<number, string> = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+/** "3", "1½", "¼" */
+export function countText(n: number): string {
+  const q = Math.round(n * 4) / 4;
+  const whole = Math.floor(q);
+  const part = FRACTION[q - whole] ?? '';
+  return whole || !part ? `${whole}${part}` : part;
+}
+
+/** How much of a food, short: "3" (eggs), "155 g", "250 ml", "1½" (portions). */
+export function itemAmount(it: MealItem): string {
+  const { unit } = itemInfo(it);
+  if (unit === 'portion') return countText(it.g);
+  if (unit === 'piece') return countText(it.g / (commonById(it.food)?.g ?? 100));
+  return `${Math.round(it.g)} ${unit}`;
+}
+
+/** How much one tap of − or + changes a food by (grams or ml; portions for foods counted in portions). */
+export function itemStep(it: MealItem): number {
+  if (it.own) return it.own.each ? 0.5 : 10;
+  const f = commonById(it.food);
+  if (!f) return 10;
+  if (PIECES[it.food]) return PIECES[it.food][0] * f.g;
+  return f.g >= 100 ? 25 : f.g >= 30 ? 10 : 5;
+}
+
+/** One step more (+1) or less (−1). Never less than one step, never a silly amount. */
+export function stepItem(it: MealItem, dir: 1 | -1): MealItem {
+  const step = itemStep(it);
+  // To the next round amount up or down: 165 g of rice goes to 175 g or 150 g.
+  const g = dir > 0 ? Math.ceil((it.g + 0.01) / step) * step : Math.floor((it.g - 0.01) / step) * step;
+  return { ...it, g: Math.round(Math.min(step * 40, Math.max(step, g)) * 100) / 100 };
+}
+
+/** A food as it goes into a meal when it's added: one normal portion (or one piece). */
+export function newItem(food: string): MealItem | null {
+  const f = commonById(food);
+  if (!f) return null;
+  return { food, g: PIECES[food] ? PIECES[food][0] * f.g : f.g };
+}
+
+/** Adds a food to a meal's foods: more of it when it's already there. */
+export function addItem(items: MealItem[], add: MealItem): MealItem[] {
+  const same = items.findIndex(it => (add.own ? it.own?.name === add.own.name && !!it.own.each === !!add.own.each : !it.own && it.food === add.food));
+  if (same < 0) return [...items, add];
+  return items.map((it, i) => (i === same ? { ...it, g: it.g + add.g } : it));
+}
+
+const LETTER: Record<Meal, Slot> = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };
+
+/** Ready-made meals for a slot: ones made from foods they like first, then everything else they eat. */
+export function ideasFor(plan: MealPlan, slot: Meal): string[] {
+  const letter = LETTER[slot];
+  const liked = pool(letter, plan.answers, true);
+  const rest = IDEAS.filter(i => i.slots.includes(letter) && !liked.includes(i) && partsFor(i, plan.answers, false));
+  return [...liked, ...rest].map(i => i.id);
+}
+
+/** A ready-made meal sized to about `kcal`. */
+export function sizeIdea(plan: MealPlan, ideaId: string, slot: Meal, kcal: number): PlanMeal | null {
+  const idea = ideaById(ideaId);
+  return idea ? sized(idea, plan.answers, LETTER[slot], kcal, MAIN_MAX, mealMost(plan.kcal)) : null;
+}
+
+/** How big meal `index` should be so the day reaches the goal (within normal sizes for that meal). */
+export function kcalForMeal(meals: PlanMeal[], index: number, goal: number): number {
+  const rest = meals.reduce((s, m, i) => s + (i === index ? 0 : m.kcal), 0);
+  const want = goal - rest;
+  return meals[index]?.slot === 'snack' ? Math.min(SNACK_MOST, Math.max(100, want)) : Math.min(mealMost(goal), Math.max(MEAL_LEAST, want));
+}
+
+/**
+ * Resizes the other ready-made meals so the day reaches the goal (and, when that isn't enough, drops or
+ * adds a snack later in the day). Meals in `keep` (eaten, or the one being changed) and meals changed
+ * by hand stay exactly as they are, and snacks only come or go after the last of them, so "I ate it"
+ * ticks stay on the right meal.
+ */
+export function fitOtherMeals(plan: MealPlan, meals: PlanMeal[], keep: Set<number>): PlanMeal[] {
+  const fixed = new Set(keep);
+  meals.forEach((m, i) => m.custom && fixed.add(i));
+  return evenOut(meals, plan.answers, plan.kcal, 0, fixed);
+}
+
+/** What's off about a day (or one meal in it). An empty list means the day looks fine. */
+export type DayCheck =
+  | { kind: 'over' | 'under'; kcal: number }
+  | { kind: 'protein'; have: number; goal: number }
+  | { kind: 'bigMeal' | 'smallMeal' | 'bigSnack'; kcal: number; slot: Meal };
+
+/** Over or under by more than this share of the goal gets a warning. */
+export const DAY_OFF = 0.1;
+/** Less protein than this share of the goal gets a warning. */
+export const PROTEIN_LOW = 0.8;
+
+export function dayChecks(meals: PlanMeal[], goal: number, proteinGoal: number, mealIndex?: number): DayCheck[] {
+  const { kcal, protein } = dayTotals(meals);
+  const out: DayCheck[] = [];
+  if (goal > 0 && kcal > goal * (1 + DAY_OFF)) out.push({ kind: 'over', kcal: kcal - goal });
+  else if (goal > 0 && kcal < goal * (1 - DAY_OFF)) out.push({ kind: 'under', kcal: goal - kcal });
+  if (proteinGoal > 0 && protein < proteinGoal * PROTEIN_LOW) out.push({ kind: 'protein', have: protein, goal: proteinGoal });
+  const m = mealIndex === undefined ? undefined : meals[mealIndex];
+  if (m && m.slot !== 'snack' && m.kcal > mealMost(goal)) out.push({ kind: 'bigMeal', kcal: m.kcal, slot: m.slot });
+  if (m && m.slot !== 'snack' && m.items.length && m.kcal < 200) out.push({ kind: 'smallMeal', kcal: m.kcal, slot: m.slot });
+  if (m && m.slot === 'snack' && m.kcal > SNACK_MOST + 100) out.push({ kind: 'bigSnack', kcal: m.kcal, slot: m.slot });
+  return out;
+}
+
+/** A new plan for a new food goal that keeps the meals someone changed by hand (the rest fit around them). */
+export function rebuildMealPlan(old: MealPlan, kcal: number): MealPlan {
+  const fresh = buildMealPlan(old.answers, kcal);
+  fresh.days = fresh.days.map((day, d) => {
+    const mine = new Set<number>();
+    const out = day.slice();
+    old.days[d]?.forEach((m, i) => {
+      if (m.custom && out[i]?.slot === m.slot) {
+        out[i] = m;
+        mine.add(i);
+      }
+    });
+    return mine.size ? fitDay(out, old.answers, kcal, mine) : out;
+  });
+  return fresh;
+}

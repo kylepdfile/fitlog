@@ -41,6 +41,8 @@ const ICONS = {
   meal: { ios: 'takeoutbag.and.cup.and.straw', android: 'lunch_dining', web: 'lunch_dining' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
+  warning: { ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' },
+  okCircle: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
 } as const;
 
 export type IconName = keyof typeof ICONS;
