@@ -1,15 +1,28 @@
-// Your streak on the Today page, and the badge tiles used on the Badges and Progress pages.
+// Your streak on the Today page, and the badge icons and tiles used on the Challenges tab.
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BADGES, isEarned, useBadgeStats, type Badge, type BadgeStats } from '@/badges/badges';
+import { Icon } from '@/components/Icon';
 import { Card, Txt } from '@/components/ui';
 import { deviceLocale } from '@/i18n';
 import { useUnits } from '@/lib/names';
 import { fmtInt, kgTo } from '@/lib/util';
 import { useNow } from '@/timers/useTimers';
 import { colors, font, radius, space } from '@/theme';
+
+/** A badge's round icon: orange when earned, grey with a lock when not yet. */
+export function BadgeIcon({ badge, done = true, size = 44 }: { badge: Badge; done?: boolean; size?: number }) {
+  return (
+    <View
+      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? colors.accent : colors.line }}
+      accessibilityElementsHidden
+      importantForAccessibility="no">
+      <Icon name={done ? badge.icon : 'lock'} size={Math.round(size * 0.55)} color={done ? colors.accentInk : colors.text2} />
+    </View>
+  );
+}
 
 /** A cheer that grows with the streak. */
 function cheerKey(days: number) {
@@ -31,7 +44,9 @@ export function StreakCard() {
   return (
     <Card>
       <View style={st.top}>
-        <Text style={[st.flame, s.dayStreak === 0 && { opacity: 0.35 }]}>🔥</Text>
+        <View style={[st.flame, s.dayStreak === 0 && { opacity: 0.35 }]}>
+          <Icon name="fire" size={30} color={colors.accent} />
+        </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.big}>
             {t('streak.days', { count: s.dayStreak, n: fmtInt(s.dayStreak, loc) })}
@@ -47,14 +62,14 @@ export function StreakCard() {
       <Txt muted small style={{ marginTop: space.sm }}>
         {s.todayDone ? t('streak.todayDone') : s.dayStreak > 0 ? t('streak.keepItGoing') : t('streak.howTo')}
       </Txt>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/badges')} style={st.badgeRow}>
-        <Text style={st.badgeEmojis} numberOfLines={1}>
-          🏅{' '}
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/challenges?seg=badges')} style={st.badgeRow}>
+        <View style={st.badgeIcons}>
           {BADGES.filter(b => isEarned(b, s))
             .slice(-5)
-            .map(b => b.emoji)
-            .join(' ')}
-        </Text>
+            .map(b => (
+              <BadgeIcon key={b.id} badge={b} size={30} />
+            ))}
+        </View>
         <Text style={st.badgeCount}>{t('badges.count', { n: earned, total: BADGES.length })} ›</Text>
       </Pressable>
     </Card>
@@ -72,7 +87,9 @@ export function BadgeTile({ badge, stats }: { badge: Badge; stats: BadgeStats })
   const how = t(`badges.list.${badge.id}.how`, { goal: num(badge.goal) });
   return (
     <View style={[st.tile, done && st.tileDone]} accessibilityLabel={`${t(`badges.list.${badge.id}.name`)}. ${how}. ${done ? t('badges.earned') : ''}`}>
-      <Text style={[st.tileEmoji, !done && { opacity: 0.3 }]}>{badge.emoji}</Text>
+      <View style={{ marginBottom: space.sm }}>
+        <BadgeIcon badge={badge} done={done} />
+      </View>
       <Text style={[st.tileName, !done && { color: colors.text2 }]} numberOfLines={2}>
         {t(`badges.list.${badge.id}.name`)}
       </Text>
@@ -97,7 +114,7 @@ export function BadgeTile({ badge, stats }: { badge: Badge; stats: BadgeStats })
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  flame: { fontSize: 40 },
+  flame: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,122,61,0.15)', alignItems: 'center', justifyContent: 'center' },
   big: { color: colors.text, fontSize: 24, fontWeight: '800' },
   cheer: { color: colors.accent, fontSize: font.body, fontWeight: '700', marginTop: 2 },
   weekPill: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs },
@@ -113,7 +130,7 @@ const st = StyleSheet.create({
     borderTopColor: colors.line,
     minHeight: 44,
   },
-  badgeEmojis: { flex: 1, fontSize: 20 },
+  badgeIcons: { flex: 1, flexDirection: 'row', gap: 6 },
   badgeCount: { color: colors.text2, fontSize: font.small, fontWeight: '700' },
   tile: {
     flexBasis: '47%',
@@ -125,7 +142,6 @@ const st = StyleSheet.create({
     borderColor: colors.surface2,
   },
   tileDone: { borderColor: 'rgba(255,122,61,0.5)' },
-  tileEmoji: { fontSize: 34, marginBottom: space.xs },
   tileName: { color: colors.text, fontSize: font.body, fontWeight: '800' },
   tileHow: { color: colors.text2, fontSize: font.small - 1, marginTop: 2 },
   tileDoneText: { color: colors.accent, fontSize: font.small, fontWeight: '700', marginTop: space.sm },

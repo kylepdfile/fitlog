@@ -1,7 +1,7 @@
 // How FitLog's data is cut into separate pieces ("records") for cloud sync.
 // Each piece has a key, e.g. 'workout:abc', 'food:xyz', 'day:2026-12-10', 'settings'.
 // Small pieces mean two devices can change different things at the same time without losing either change.
-import type { AppData, BodyWeightEntry, CurrentPlan, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, Profile, Settings, Workout } from '@/store/types';
+import type { AppData, BodyWeightEntry, Challenge, CurrentPlan, DayLog, Exercise, FoodItem, HandRecord, MealPlan, Measure, MyFood, MyMeal, Plan, Profile, RecordGoal, Settings, Workout } from '@/store/types';
 
 const emptyDay = (): DayLog => ({ waterMl: 0, steps: 0, food: [] });
 
@@ -27,6 +27,10 @@ export function allKeys(d: AppData): string[] {
   for (const f of d.myFoods ?? []) keys.push('myfood:' + f.id);
   for (const m of d.myMeals ?? []) keys.push('mymeal:' + m.id);
   if (d.mealPlan) keys.push('mealPlan');
+  for (const c of d.challenges ?? []) keys.push('challenge:' + c.id);
+  for (const g of d.recordGoals ?? []) keys.push('rgoal:' + g.id);
+  for (const r of d.handRecords ?? []) keys.push('hrec:' + r.id);
+  for (const date of Object.keys(d.measures ?? {})) keys.push('measure:' + date);
   return keys;
 }
 
@@ -64,6 +68,14 @@ export function readKey(d: AppData, key: string): unknown {
       return d.myMeals?.find(m => m.id === id);
     case 'mealPlan':
       return d.mealPlan ?? undefined;
+    case 'challenge':
+      return d.challenges?.find(c => c.id === id);
+    case 'rgoal':
+      return d.recordGoals?.find(g => g.id === id);
+    case 'hrec':
+      return d.handRecords?.find(r => r.id === id);
+    case 'measure':
+      return d.measures?.[id];
     default:
       return undefined;
   }
@@ -150,6 +162,23 @@ export function applyKey(d: AppData, key: string, value: unknown) {
     case 'mealPlan':
       if (gone) d.mealPlan = null;
       else if (isObj(value) && Array.isArray(value.days) && value.days.length === 7) d.mealPlan = value as unknown as MealPlan;
+      return;
+    case 'challenge':
+      d.challenges = (d.challenges ?? []).filter(c => c.id !== id);
+      if (!gone && isObj(value) && typeof value.kind === 'string' && typeof value.start === 'string') d.challenges.push({ ...(value as unknown as Challenge), id });
+      return;
+    case 'rgoal':
+      d.recordGoals = (d.recordGoals ?? []).filter(g => g.id !== id);
+      if (!gone && isObj(value) && typeof value.exerciseId === 'string') d.recordGoals.push({ ...(value as unknown as RecordGoal), id });
+      return;
+    case 'hrec':
+      d.handRecords = (d.handRecords ?? []).filter(r => r.id !== id);
+      if (!gone && isObj(value) && typeof value.what === 'string') d.handRecords.push({ ...(value as unknown as HandRecord), id });
+      return;
+    case 'measure':
+      d.measures ??= {};
+      if (gone) delete d.measures[id];
+      else if (isObj(value)) d.measures[id] = value as Measure;
       return;
     default:
       // A key from a newer version of FitLog: nothing to do here.

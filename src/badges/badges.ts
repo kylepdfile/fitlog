@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import { dayKey, keyToMs } from '@/lib/util';
 import { activeDays, countAllBests, dayStreak, longestDayStreak, longestWeekStreak, weekStreak } from '@/store/stats';
+import type { IconName } from '@/components/Icon';
 import type { AppData } from '@/store/types';
 import { findExercise, useApp, workoutVolume } from '@/store/useApp';
 
@@ -73,6 +74,7 @@ export type BadgeId =
 export type Badge = {
   id: BadgeId;
   emoji: string;
+  icon: IconName;
   /** How far you are, and how far you need to get. */
   value: (s: BadgeStats) => number;
   goal: number;
@@ -81,28 +83,28 @@ export type Badge = {
 };
 
 export const BADGES: Badge[] = [
-  { id: 'firstWorkout', emoji: '🏋️', value: s => s.workouts, goal: 1 },
-  { id: 'workouts10', emoji: '💪', value: s => s.workouts, goal: 10 },
-  { id: 'workouts50', emoji: '🦾', value: s => s.workouts, goal: 50 },
-  { id: 'workouts100', emoji: '👑', value: s => s.workouts, goal: 100 },
-  { id: 'streak3', emoji: '🔥', value: s => s.bestDayStreak, goal: 3 },
-  { id: 'streak7', emoji: '⚡', value: s => s.bestDayStreak, goal: 7 },
-  { id: 'streak30', emoji: '🌋', value: s => s.bestDayStreak, goal: 30 },
-  { id: 'weeks4', emoji: '📅', value: s => s.bestWeekStreak, goal: 4 },
-  { id: 'weeks12', emoji: '🗓️', value: s => s.bestWeekStreak, goal: 12 },
-  { id: 'firstBest', emoji: '🏆', value: s => s.bests, goal: 1 },
-  { id: 'bests10', emoji: '🥇', value: s => s.bests, goal: 10 },
-  { id: 'liftCar', emoji: '🚗', value: s => s.totalKg, goal: 1_000, kg: true },
-  { id: 'liftElephant', emoji: '🐘', value: s => s.totalKg, goal: 6_000, kg: true },
-  { id: 'liftWhale', emoji: '🐋', value: s => s.totalKg, goal: 150_000, kg: true },
-  { id: 'water7', emoji: '💧', value: s => s.waterDays, goal: 7 },
-  { id: 'stepGoal', emoji: '👟', value: s => s.stepDays, goal: 1 },
-  { id: 'steps20k', emoji: '🚀', value: s => s.maxSteps, goal: 20_000 },
-  { id: 'food7', emoji: '🍽️', value: s => s.foodDays, goal: 7 },
-  { id: 'weighIn5', emoji: '⚖️', value: s => s.weighIns, goal: 5 },
-  { id: 'earlyBird', emoji: '🌅', value: s => s.early, goal: 1 },
-  { id: 'nightOwl', emoji: '🦉', value: s => s.late, goal: 1 },
-  { id: 'weekend', emoji: '⚔️', value: s => s.weekends, goal: 1 },
+  { id: 'firstWorkout', emoji: '🏋️', icon: 'workout', value: s => s.workouts, goal: 1 },
+  { id: 'workouts10', emoji: '💪', icon: 'medal', value: s => s.workouts, goal: 10 },
+  { id: 'workouts50', emoji: '🦾', icon: 'premium', value: s => s.workouts, goal: 50 },
+  { id: 'workouts100', emoji: '👑', icon: 'diamond', value: s => s.workouts, goal: 100 },
+  { id: 'streak3', emoji: '🔥', icon: 'fire', value: s => s.bestDayStreak, goal: 3 },
+  { id: 'streak7', emoji: '⚡', icon: 'bolt', value: s => s.bestDayStreak, goal: 7 },
+  { id: 'streak30', emoji: '🌋', icon: 'hot', value: s => s.bestDayStreak, goal: 30 },
+  { id: 'weeks4', emoji: '📅', icon: 'calendar', value: s => s.bestWeekStreak, goal: 4 },
+  { id: 'weeks12', emoji: '🗓️', icon: 'calendarDone', value: s => s.bestWeekStreak, goal: 12 },
+  { id: 'firstBest', emoji: '🏆', icon: 'trophy', value: s => s.bests, goal: 1 },
+  { id: 'bests10', emoji: '🥇', icon: 'star', value: s => s.bests, goal: 10 },
+  { id: 'liftCar', emoji: '🚗', icon: 'car', value: s => s.totalKg, goal: 1_000, kg: true },
+  { id: 'liftElephant', emoji: '🐘', icon: 'paw', value: s => s.totalKg, goal: 6_000, kg: true },
+  { id: 'liftWhale', emoji: '🐋', icon: 'waves', value: s => s.totalKg, goal: 150_000, kg: true },
+  { id: 'water7', emoji: '💧', icon: 'water', value: s => s.waterDays, goal: 7 },
+  { id: 'stepGoal', emoji: '👟', icon: 'steps', value: s => s.stepDays, goal: 1 },
+  { id: 'steps20k', emoji: '🚀', icon: 'rocket', value: s => s.maxSteps, goal: 20_000 },
+  { id: 'food7', emoji: '🍽️', icon: 'food', value: s => s.foodDays, goal: 7 },
+  { id: 'weighIn5', emoji: '⚖️', icon: 'scale', value: s => s.weighIns, goal: 5 },
+  { id: 'earlyBird', emoji: '🌅', icon: 'sunrise', value: s => s.early, goal: 1 },
+  { id: 'nightOwl', emoji: '🦉', icon: 'moon', value: s => s.late, goal: 1 },
+  { id: 'weekend', emoji: '⚔️', icon: 'flag', value: s => s.weekends, goal: 1 },
 ];
 
 export const badgeById = (id: string) => BADGES.find(b => b.id === id);

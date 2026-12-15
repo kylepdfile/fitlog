@@ -263,6 +263,63 @@ export interface SyncMeta {
   lastSync: number | null; // when a sync last finished without errors
 }
 
+// ---------- Challenges, record goals and body measurements ----------
+/** What a challenge counts. */
+export type ChallengeKind = 'steps' | 'workouts' | 'reps' | 'tick' | 'protein' | 'water';
+
+export interface Challenge {
+  id: string;
+  name: string;
+  kind: ChallengeKind;
+  /** The first day (YYYY-MM-DD). */
+  start: string;
+  /** How many days you need to hit it on, or with `perWeek` how many weeks. */
+  length: number;
+  /** Set for weekly challenges: days (or workouts) needed each week. */
+  perWeek?: number;
+  /** Per day: steps, reps (seconds for timed exercises), or ml of water. */
+  target?: number;
+  /** For `reps`: the exercise whose sets also count. */
+  exerciseId?: string;
+  /** For `tick` with a time that grows each day, in seconds: [first day, last day] (the 30-day plank). */
+  ramp?: [number, number];
+  /** What you added by hand on each day (reps or seconds; 1 = ticked). */
+  log?: Record<string, number>;
+  /** Daily reminder, minutes after midnight. */
+  remindAt?: number | null;
+  /** Set when you stop it before it's done. */
+  stoppedAt?: number;
+  /** Which ready-made challenge it came from. */
+  preset?: string;
+  updatedAt: number;
+}
+
+/** A record you want to reach, like bench press 100 kg × 5 or 5 km under 25 minutes. */
+export interface RecordGoal {
+  id: string;
+  exerciseId: string;
+  weight?: number; // kg
+  reps?: number;
+  seconds?: number; // time exercises; for cardio, the time to beat
+  distance?: number; // km (cardio)
+  by?: string; // YYYY-MM-DD, optional
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A record you did outside the app (a parkrun, a lift at a friend's gym). */
+export interface HandRecord {
+  id: string;
+  what: string;
+  result: string;
+  date: string; // YYYY-MM-DD
+  updatedAt: number;
+}
+
+export type MeasureKey = 'waist' | 'chest' | 'hips' | 'arm' | 'thigh';
+/** Body measurements on one day, all in cm. */
+export type Measure = Partial<Record<MeasureKey, number>>;
+
 export interface AppData {
   version: number;
   settings: Settings;
@@ -277,5 +334,9 @@ export interface AppData {
   myFoods: MyFood[];
   myMeals: MyMeal[];
   mealPlan: MealPlan | null;
+  challenges: Challenge[];
+  recordGoals: RecordGoal[];
+  handRecords: HandRecord[];
+  measures: Record<string, Measure>; // 'YYYY-MM-DD' -> measurements
   sync: SyncMeta;
 }

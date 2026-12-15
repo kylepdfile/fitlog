@@ -13,7 +13,7 @@ import { planGoalUpdate } from '@/plan/planGoal';
 import { makePlan } from '@/plan/planMath';
 import { allKeys, applyKey } from '@/sync/keys';
 import { BUILT_IN_EXERCISES, PLAN_TEMPLATES, planFromTemplate } from './library';
-import type { AppData, DayLog, Exercise, FoodItem, MealPlan, MyFood, MyMeal, Plan, PlanMeal, Profile, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { AppData, Challenge, DayLog, Exercise, FoodItem, HandRecord, MealPlan, Measure, MyFood, MyMeal, Plan, PlanMeal, Profile, RecordGoal, Settings, SyncMeta, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 const DATA_VERSION = 3;
 
@@ -62,6 +62,10 @@ export function freshData(): AppData {
     myFoods: [],
     myMeals: [],
     mealPlan: null,
+    challenges: [],
+    recordGoals: [],
+    handRecords: [],
+    measures: {},
     sync: freshSync(),
   };
 }
@@ -118,6 +122,17 @@ interface Actions {
   removeFood: (id: string) => void;
   logBodyWeight: (kg: number) => void;
   removeBodyWeight: (date: string) => void;
+  /** Saves today's measurements (cm). Empty boxes clear that measurement for the day. */
+  saveMeasure: (m: Measure, date?: string) => void;
+  // challenges and records
+  saveChallenge: (c: Omit<Challenge, 'id' | 'updatedAt'> & { id?: string }) => string;
+  deleteChallenge: (id: string) => void;
+  /** Adds to (or with `set`, replaces) what you did by hand for a challenge on a day. */
+  logChallenge: (id: string, amount: number, day?: string, set?: boolean) => void;
+  saveRecordGoal: (g: Omit<RecordGoal, 'id' | 'updatedAt' | 'createdAt'> & { id?: string }) => string;
+  deleteRecordGoal: (id: string) => void;
+  saveHandRecord: (r: Omit<HandRecord, 'id' | 'updatedAt'> & { id?: string }) => string;
+  deleteHandRecord: (id: string) => void;
   // your own foods and meals
   saveMyFood: (food: Omit<MyFood, 'id' | 'updatedAt'> & { id?: string }) => string;
   deleteMyFood: (id: string) => void;
@@ -231,6 +246,81 @@ export const useApp = create<AppState>()(
         if (!s.bodyWeight.some(b => b.date === date)) return;
         s.bodyWeight = s.bodyWeight.filter(b => b.date !== date);
         tomb(s, 'bw:' + date);
+      }),
+
+      saveMeasure: (m, date = dayKey()) => set(s => {
+        s.measures ??= {};
+        const clean: Measure = {};
+        for (const [k, v] of Object.entries(m) as [keyof Measure, number | undefined][]) if (v && v > 0) clean[k] = Math.round(v * 10) / 10;
+        if (Object.keys(clean).length) {
+          s.measures[date] = clean;
+          touch(s, 'measure:' + date);
+        } else if (s.measures[date]) {
+          delete s.measures[date];
+          tomb(s, 'measure:' + date);
+        }
+      }),
+
+      saveChallenge: c => {
+        const id = c.id ?? uid();
+        set(s => {
+          s.challenges ??= [];
+          const item: Challenge = { ...c, id, updatedAt: Date.now() };
+          const i = s.challenges.findIndex(x => x.id === id);
+          if (i >= 0) s.challenges[i] = item;
+          else s.challenges.push(item);
+          touch(s, 'challenge:' + id);
+        });
+        return id;
+      },
+      deleteChallenge: id => set(s => {
+        if (!s.challenges?.some(c => c.id === id)) return;
+        s.challenges = s.challenges.filter(c => c.id !== id);
+        tomb(s, 'challenge:' + id);
+      }),
+      logChallenge: (id, amount, day = dayKey(), replace = false) => set(s => {
+        const c = s.challenges?.find(x => x.id === id);
+        if (!c) return;
+        c.log ??= {};
+        const next = Math.max(0, (replace ? 0 : (c.log[day] ?? 0)) + amount);
+        if (next) c.log[day] = next;
+        else delete c.log[day];
+        c.updatedAt = Date.now();
+        touch(s, 'challenge:' + id);
+      }),
+      saveRecordGoal: g => {
+        const id = g.id ?? uid();
+        set(s => {
+          s.recordGoals ??= [];
+          const i = s.recordGoals.findIndex(x => x.id === id);
+          const item: RecordGoal = { ...g, id, createdAt: i >= 0 ? s.recordGoals[i].createdAt : Date.now(), updatedAt: Date.now() };
+          if (i >= 0) s.recordGoals[i] = item;
+          else s.recordGoals.push(item);
+          touch(s, 'rgoal:' + id);
+        });
+        return id;
+      },
+      deleteRecordGoal: id => set(s => {
+        if (!s.recordGoals?.some(g => g.id === id)) return;
+        s.recordGoals = s.recordGoals.filter(g => g.id !== id);
+        tomb(s, 'rgoal:' + id);
+      }),
+      saveHandRecord: r => {
+        const id = r.id ?? uid();
+        set(s => {
+          s.handRecords ??= [];
+          const item: HandRecord = { ...r, id, updatedAt: Date.now() };
+          const i = s.handRecords.findIndex(x => x.id === id);
+          if (i >= 0) s.handRecords[i] = item;
+          else s.handRecords.push(item);
+          touch(s, 'hrec:' + id);
+        });
+        return id;
+      },
+      deleteHandRecord: id => set(s => {
+        if (!s.handRecords?.some(r => r.id === id)) return;
+        s.handRecords = s.handRecords.filter(r => r.id !== id);
+        tomb(s, 'hrec:' + id);
       }),
 
       saveMyFood: food => {
@@ -564,11 +654,7 @@ export function findExercise(id: string, custom: Exercise[]): Exercise {
 export const allExercises = (custom: Exercise[]) => [...BUILT_IN_EXERCISES, ...custom];
 export const dayLog = (days: Record<string, DayLog>, key = dayKey()) => days[key] ?? emptyDay();
 
-export function workoutVolume(w: Workout) {
-  let v = 0;
-  for (const e of w.entries) for (const s of e.sets) if (s.done && s.weight && s.reps) v += s.weight * s.reps;
-  return v;
-}
+export { workoutVolume } from './stats';
 
 /** The finished sets from the last time this exercise was done. */
 export function lastSetsFor(workouts: Workout[], exerciseId: string): WorkoutSet[] {

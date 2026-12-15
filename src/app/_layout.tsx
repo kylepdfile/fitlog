@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { BadgeEngine } from '@/badges/BadgeEngine';
+import { ChallengeEngine } from '@/challenges/ChallengeEngine';
 import { ToastHost } from '@/components/ui';
 import { applyLanguage } from '@/i18n';
 import { ReminderEngine } from '@/reminders/ReminderEngine';
@@ -43,7 +44,8 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="account" />
         <Stack.Screen name="reminders" />
-        <Stack.Screen name="badges" />
+        <Stack.Screen name="timer" />
+        <Stack.Screen name="photo" options={{ animation: 'fade' }} />
         <Stack.Screen name="check-in" />
         <Stack.Screen name="plan/[id]" />
         <Stack.Screen name="guide/[id]" />
@@ -54,6 +56,7 @@ export default function RootLayout() {
       <StepsEngine />
       <ReminderEngine />
       <BadgeEngine />
+      <ChallengeEngine />
       <ToastHost />
     </ThemeProvider>
     </KeyboardProvider>

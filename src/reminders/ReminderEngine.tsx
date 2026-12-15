@@ -32,12 +32,13 @@ function PhoneReminderEngine() {
   const workouts = useApp(s => s.workouts);
   const active = useApp(s => s.active);
   const settings = useApp(s => s.settings);
+  const challenges = useApp(s => s.challenges);
 
   // Plan again shortly after anything that could change what should be shown.
   useEffect(() => {
     const t = setTimeout(() => void syncReminders(), 1500);
     return () => clearTimeout(t);
-  }, [reminders, days, workouts, active, settings]);
+  }, [reminders, days, workouts, active, settings, challenges]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', st => {

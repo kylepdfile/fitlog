@@ -7,6 +7,7 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'reac
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { BadgeIcon } from '@/components/StreakCard';
 import { Button } from '@/components/ui';
 import { colors, font, radius, space } from '@/theme';
 
@@ -82,7 +83,11 @@ function Celebration({ ids, onClose }: { ids: string[]; onClose: () => void }) {
             🎉 ✨ 🎊 ✨ 🎉
           </Text>
           <Animated.View style={{ transform: [{ scale: pop }, { rotate }] }}>
-            <Text style={one ? st.emoji : st.emojiMany}>{one ? one.emoji : badges.slice(0, SHOW).map(b => b.emoji).join(' ')}</Text>
+            <View style={st.icons}>
+              {(one ? [one] : badges.slice(0, SHOW)).map(b => (
+                <BadgeIcon key={b.id} badge={b} size={one ? 96 : 52} />
+              ))}
+            </View>
           </Animated.View>
           <Text style={st.kicker}>{t('badges.newBadge', { count: badges.length })}</Text>
           {one ? (
@@ -94,7 +99,7 @@ function Celebration({ ids, onClose }: { ids: string[]; onClose: () => void }) {
             <View style={{ alignSelf: 'stretch', marginBottom: space.md }}>
               {badges.slice(0, SHOW).map(b => (
                 <Text key={b.id} style={st.listItem}>
-                  {b.emoji} {t(`badges.list.${b.id}.name`)}
+                  {t(`badges.list.${b.id}.name`)}
                 </Text>
               ))}
               {badges.length > SHOW && <Text style={st.more}>{t('badges.andMore', { count: badges.length - SHOW })}</Text>}
@@ -106,7 +111,7 @@ function Celebration({ ids, onClose }: { ids: string[]; onClose: () => void }) {
             title={t('badges.seeAll')}
             onPress={() => {
               onClose();
-              router.push('/badges');
+              router.navigate('/challenges?seg=badges');
             }}
             style={{ alignSelf: 'stretch', marginTop: space.sm }}
           />
@@ -132,11 +137,10 @@ const st = StyleSheet.create({
     alignItems: 'center',
   },
   confetti: { fontSize: 22, marginBottom: space.sm, letterSpacing: 4 },
-  emoji: { fontSize: 76, textAlign: 'center', marginVertical: space.sm },
+  icons: { flexDirection: 'row', justifyContent: 'center', gap: space.sm, marginVertical: space.md },
   kicker: { color: colors.accent, fontSize: font.small, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginTop: space.sm },
   name: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center', marginTop: space.xs },
   how: { color: colors.text2, fontSize: font.body, textAlign: 'center', marginTop: space.sm, marginBottom: space.lg },
-  emojiMany: { fontSize: 40, textAlign: 'center', marginVertical: space.sm },
   more: { color: colors.text2, fontSize: font.body, textAlign: 'center', paddingTop: space.xs },
   listItem: { color: colors.text, fontSize: font.title, fontWeight: '700', paddingVertical: space.xs, textAlign: 'center' },
 });

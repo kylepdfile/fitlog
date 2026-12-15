@@ -1,4 +1,4 @@
-// The tab bar along the bottom (Today, Workout, Plans, Progress, Timer) and the floating rest timer.
+// The tab bar along the bottom (Today, Workout, Plans, Challenges, Progress) and the floating rest timer.
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
@@ -39,8 +39,8 @@ export default function TabLayout() {
         {tab('index', t('tabs.today'), 'today')}
         {tab('workout', t('tabs.workout'), 'workout')}
         {tab('plans', t('tabs.plans'), 'plans')}
+        {tab('challenges', t('tabs.challenges'), 'trophy')}
         {tab('progress', t('tabs.progress'), 'progress')}
-        {tab('timer', t('tabs.timer'), 'timer')}
       </Tabs>
       <RestBar bottom={barHeight + 10} />
     </View>

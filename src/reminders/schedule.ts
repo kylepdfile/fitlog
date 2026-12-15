@@ -7,7 +7,7 @@ import i18n from '@/i18n';
 import { useApp } from '@/store/useApp';
 import { colors } from '@/theme';
 
-import { pickMessage, planReminders } from './plan';
+import { pickMessage, planReminders, remindedChallenges } from './plan';
 import { anyReminderOn, useReminders, type Coach } from './useReminders';
 
 const CHANNEL = 'reminders';
@@ -85,7 +85,8 @@ export async function askOnTimePermission(): Promise<void> {
 
 async function syncOnce() {
   const r = useReminders.getState();
-  let plan = anyReminderOn(r) ? planReminders(r, useApp.getState()).slice(0, MAX) : [];
+  const app = useApp.getState();
+  let plan = anyReminderOn(r) || remindedChallenges(app).length ? planReminders(r, app).slice(0, MAX) : [];
   const onTime = await canBeOnTime();
   if (r.onTime !== onTime) useReminders.setState({ onTime });
   if (plan.length) {

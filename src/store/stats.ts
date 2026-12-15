@@ -2,6 +2,13 @@
 import { dayKey, e1rm, keyToMs, weekStart } from '@/lib/util';
 import type { DayLog, Exercise, ExerciseKind, Workout, WorkoutSet } from './types';
 
+/** Total kg lifted in a workout (weight × reps of every finished set). */
+export function workoutVolume(w: Workout) {
+  let v = 0;
+  for (const e of w.entries) for (const s of e.sets) if (s.done && s.weight && s.reps) v += s.weight * s.reps;
+  return v;
+}
+
 export interface Best {
   score: number; // what "better" means for this kind of exercise
   set: WorkoutSet;

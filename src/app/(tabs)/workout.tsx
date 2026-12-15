@@ -1,4 +1,5 @@
 // WORKOUT: log the workout in progress (sets, reps, weight, time, distance), or start one and see your history.
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -445,7 +446,10 @@ export default function WorkoutScreen() {
   const { t } = useTranslation();
   const active = useApp(s => s.active);
   return (
-    <Screen title={t('tabs.workout')} gym>
+    <Screen
+      title={t('tabs.workout')}
+      gym
+      right={<Button small variant="ghost" icon="timer" title={t('tabs.timer')} label={t('timer.open')} onPress={() => router.push('/timer')} />}>
       {active ? <ActiveWorkout w={active} /> : <StartAndHistory />}
     </Screen>
   );

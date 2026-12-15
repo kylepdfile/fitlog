@@ -1,4 +1,4 @@
-// TIMER: rest timer presets and an interval (HIIT) timer.
+// TIMER: rest timer presets and an interval (HIIT) timer. Opened from the Timer button on the Workout tab.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -99,7 +99,7 @@ export default function Timer() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'rest' | 'interval'>('rest');
   return (
-    <Screen title={t('tabs.timer')}>
+    <Screen title={t('tabs.timer')} back>
       <Segmented
         value={tab}
         onChange={setTab}

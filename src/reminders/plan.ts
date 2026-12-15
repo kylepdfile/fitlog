@@ -1,6 +1,7 @@
 // Works out which reminders to show over the next few days, and what each one says.
 // Today's reminders are smart: they are skipped when you've already done the thing
 // (drunk enough water, logged that meal, trained, or walked enough).
+import { addDays, challengeStatus } from '@/challenges/challenges';
 import i18n from '@/i18n';
 import { dayKey, fmtInt } from '@/lib/util';
 import type { AppData } from '@/store/types';
@@ -38,7 +39,10 @@ export function pickMessage(coach: Coach, kind: MsgKind, seed: string, vars: Rec
   return { title: fill(m.title, vars), body: fill(m.body, vars) };
 }
 
-type AppPart = Pick<AppData, 'days' | 'workouts' | 'active' | 'settings'>;
+type AppPart = Pick<AppData, 'days' | 'workouts' | 'active' | 'settings'> & Partial<Pick<AppData, 'challenges' | 'customExercises'>>;
+
+/** Challenges that have a daily reminder and are still going. */
+export const remindedChallenges = (app: Partial<Pick<AppData, 'challenges'>>) => (app.challenges ?? []).filter(c => c.remindAt != null && !c.stoppedAt);
 
 export function planReminders(r: Reminders, app: AppPart, now = Date.now()): Planned[] {
   const out: Planned[] = [];
@@ -81,6 +85,29 @@ export function planReminders(r: Reminders, app: AppPart, now = Date.now()): Pla
         if (others.some(o => Math.abs(o - at) < WATER_GAP_MS)) continue;
         add('water', `water-${min}`, min, '/', { goal: fmtInt(waterGoalMl) });
       }
+    }
+  }
+  // Challenge reminders: one a day at the chosen time, skipped today once it's done.
+  for (const c of remindedChallenges(app)) {
+    const st = challengeStatus(c, { ...app, customExercises: app.customExercises ?? [] }, now);
+    if (st.finished) continue;
+    for (let d = 0; d < DAYS_AHEAD; d++) {
+      const key = addDays(today, d);
+      if (key < c.start || (d === 0 && st.todayHit)) continue;
+      const base = new Date(now);
+      base.setHours(0, 0, 0, 0);
+      base.setDate(base.getDate() + d);
+      base.setHours(Math.floor(c.remindAt! / 60), c.remindAt! % 60, 0, 0);
+      const at = base.getTime();
+      if (at <= now + 30_000) continue;
+      const n = c.perWeek ? Math.min(c.length, (st.week ?? 1) + Math.floor(d / 7)) : Math.min(c.length, st.done + (st.todayHit ? 0 : 1) + d);
+      out.push({
+        id: `fitlog-${key}-ch-${c.id}`,
+        at,
+        url: '/challenges',
+        title: i18n.t('challenges.remind.title', { name: c.name }),
+        body: i18n.t(c.perWeek ? 'challenges.remind.bodyWeek' : 'challenges.remind.body', { n, total: c.length }),
+      });
     }
   }
   return out.sort((a, b) => a.at - b.at);
