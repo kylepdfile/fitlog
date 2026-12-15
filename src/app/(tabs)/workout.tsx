@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { GuideInfo } from '@/components/GuideLinks';
 import { Icon } from '@/components/Icon';
 import { Button, Card, CardTitle, confirm, Empty, Grow, IconButton, Input, NumberInput, Row, Screen, SectionTitle, Segmented, toast, Txt } from '@/components/ui';
 import { WorkoutFocus } from '@/components/WorkoutFocus';
@@ -146,7 +147,15 @@ function EntryCard({ entry, ei }: { entry: WorkoutEntry; ei: number }) {
 
   return (
     <Card>
-      <CardTitle right={<IconButton icon="delete" size={20} color={colors.text2} label={`${t('common.delete')} ${exName(ex)}`} onPress={remove} />}>{exName(ex)}</CardTitle>
+      <CardTitle
+        right={
+          <>
+            <GuideInfo exerciseId={ex.id} name={exName(ex)} />
+            <IconButton icon="delete" size={20} color={colors.text2} label={`${t('common.delete')} ${exName(ex)}`} onPress={remove} />
+          </>
+        }>
+        {exName(ex)}
+      </CardTitle>
       <View style={st.tr}>
         <Text style={[st.th, st.num]}>{t('workout.col.set')}</Text>
         <Text style={[st.th, st.prev]}>{t('workout.col.last')}</Text>

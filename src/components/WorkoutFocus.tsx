@@ -15,6 +15,7 @@ import type { Exercise, Workout, WorkoutSet } from '@/store/types';
 import { findExercise, lastSetsFor, useApp } from '@/store/useApp';
 import { useNow, useTimers } from '@/timers/useTimers';
 import { colors, font, radius, space } from '@/theme';
+import { HowToButton } from './GuideLinks';
 import { Icon } from './Icon';
 import { Button, Card, NumberInput, Row, toast, Txt } from './ui';
 
@@ -231,6 +232,7 @@ export function WorkoutFocus({ w, onSave }: { w: Workout; onSave: () => void }) 
         <Txt muted style={{ marginBottom: space.md }}>
           {last ? t('workout.lastTime', { text: setText(ex.kind, last) }) : t('workout.firstTime')}
         </Txt>
+        <HowToButton exerciseId={ex.id} name={exName(ex)} />
         <SetInputs ex={ex} set={set} onChange={p => updateSet(ei, si, p)} />
         <Pressable
           accessibilityRole="button"

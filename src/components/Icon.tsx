@@ -40,6 +40,7 @@ const ICONS = {
   balance: { ios: 'equal.circle', android: 'balance', web: 'balance' },
   meal: { ios: 'takeoutbag.and.cup.and.straw', android: 'lunch_dining', web: 'lunch_dining' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

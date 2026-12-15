@@ -1,14 +1,17 @@
-// Pop-up list for choosing an exercise: search, filter by muscle group, or create your own.
+// Pop-up list for choosing an exercise: search, filter by muscle group, or create your own. The (i) next to an
+// exercise shows its "How to do it" guide right here in the pop-up, with a button to add it.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { hasGuide } from '@/guides';
 import { useExName } from '@/lib/names';
 import { MUSCLE_GROUPS } from '@/store/library';
 import type { ExerciseKind, MuscleGroup } from '@/store/types';
-import { allExercises, useApp } from '@/store/useApp';
+import { allExercises, findExercise, useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
+import { GuideBody } from './GuideBody';
 import { Button, IconButton, Input, Segmented, Tag } from './ui';
 
 export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (id: string) => void }) {
@@ -21,6 +24,7 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
   const [group, setGroup] = useState<MuscleGroup | 'all'>('all');
   const [newGroup, setNewGroup] = useState<MuscleGroup>('chest');
   const [newKind, setNewKind] = useState<ExerciseKind>('weight');
+  const [peek, setPeek] = useState<string[]>([]); // guides open in the pop-up (last = shown); Back goes one step
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -36,17 +40,35 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
   const close = () => {
     setQ('');
     setGroup('all');
+    setPeek([]);
     onClose();
   };
+  const shown = peek[peek.length - 1];
   const pick = (id: string) => {
     close();
     onPick(id);
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={() => (shown ? setPeek(p => p.slice(0, -1)) : close())}>
       <View style={st.backdrop}>
         <View style={[st.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          {shown ? (
+            <>
+              <View style={st.head}>
+                <IconButton icon="back" label={t('common.back')} onPress={() => setPeek(p => p.slice(0, -1))} />
+                <Text style={st.title} numberOfLines={1}>
+                  {exName(findExercise(shown, custom))}
+                </Text>
+                <IconButton icon="close" label={t('common.close')} onPress={close} />
+              </View>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.md }}>
+                <GuideBody exerciseId={shown} onOpen={id => setPeek(p => [...p, id])} />
+              </ScrollView>
+              <Button icon="add" title={t('guide.addThis')} onPress={() => pick(shown)} style={{ marginTop: space.sm }} />
+            </>
+          ) : (
+          <>
           <View style={st.head}>
             <Text style={st.title}>{t('picker.title')}</Text>
             <IconButton icon="close" label={t('common.close')} onPress={close} />
@@ -90,14 +112,19 @@ export function ExercisePicker({ visible, onClose, onPick }: { visible: boolean;
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={st.empty}>{t('picker.noMatch')}</Text>}
             renderItem={({ item }) => (
-              <Pressable accessibilityRole="button" onPress={() => pick(item.id)} style={({ pressed }) => [st.item, pressed && { backgroundColor: colors.surface2 }]}>
-                <Text style={st.itemText} numberOfLines={1}>
-                  {exName(item)}
-                </Text>
-                <Tag>{t(`groups.${item.group}`)}</Tag>
-              </Pressable>
+              <View style={st.itemRow}>
+                <Pressable accessibilityRole="button" onPress={() => pick(item.id)} style={({ pressed }) => [st.item, pressed && { backgroundColor: colors.surface2 }]}>
+                  <Text style={st.itemText} numberOfLines={1}>
+                    {exName(item)}
+                  </Text>
+                  <Tag>{t(`groups.${item.group}`)}</Tag>
+                </Pressable>
+                {hasGuide(item.id) && <IconButton icon="info" size={20} color={colors.text2} label={t('guide.howToFor', { name: exName(item) })} onPress={() => setPeek([item.id])} />}
+              </View>
             )}
           />
+          </>
+          )}
         </View>
       </View>
     </Modal>
@@ -115,7 +142,8 @@ const st = StyleSheet.create({
   create: { backgroundColor: colors.surface2, borderRadius: radius.md, padding: space.md, marginBottom: space.sm },
   createTitle: { color: colors.text, fontWeight: '700', marginBottom: space.sm, fontSize: font.body },
   label: { color: colors.text2, fontSize: font.small, marginBottom: space.xs },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, paddingHorizontal: space.xs, borderRadius: radius.sm },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  item: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingVertical: space.xs, paddingHorizontal: space.xs, borderRadius: radius.sm },
   itemText: { color: colors.text, fontSize: font.body, flex: 1 },
   empty: { color: colors.text2, textAlign: 'center', padding: space.lg },
 });

@@ -980,6 +980,27 @@ const en = {
       saved: 'Your plan is saved. You can do this!',
     },
   },
+  guide: {
+    howTo: 'How to do it',
+    howToFor: 'How to do {{name}}',
+    figure: '{{name}}, moving 3D figure',
+    redNote: 'Red = the muscles it works',
+    pause: 'Pause',
+    play: 'Play',
+    hold: 'Hold this',
+    muscles: 'Muscles it works',
+    mainNote: 'The main ones are red on the figure.',
+    steps: 'How to do it',
+    tips: 'Tips',
+    avoid: 'Avoid',
+    level: 'Too hard or too easy?',
+    easier: 'Easier',
+    harder: 'Harder',
+    seeGuide: 'See how',
+    safe: 'Stop if you feel sharp pain.',
+    none: 'There is no guide for this exercise yet.',
+    addThis: 'Add this exercise',
+  },
   ex: {} as Record<string, string>, // translated exercise names, keyed by exercise id (English uses the built-in names)
 };
 

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
+import { GuideInfo } from '@/components/GuideLinks';
 import { PlanMealsList } from '@/components/PlanMealsList';
 import { Thumb } from '@/components/PlanPhotos';
 import { Button, Card, CardTitle, Row, Screen, Txt } from '@/components/ui';
@@ -53,9 +54,10 @@ export default function PlanDayPage() {
           {workout.items.map((it, i) => {
             const ex = findExercise(it.exerciseId, custom);
             return (
-              <Row key={i} style={{ minHeight: 30 }}>
+              <Row key={i} style={{ minHeight: 44 }}>
                 <Txt style={{ flex: 1 }}>{exName(ex)}</Txt>
                 <Txt muted>{itemText(ex, it)}</Txt>
+                <GuideInfo exerciseId={ex.id} name={exName(ex)} />
               </Row>
             );
           })}
