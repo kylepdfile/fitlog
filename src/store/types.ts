@@ -137,6 +137,8 @@ export interface MealPlan {
   answers: MealAnswers;
   days: PlanMeal[][]; // 7 days, Monday first
   updatedAt: number;
+  /** Made by hand with "Make my own meals": the app never changes these meals (not even for a new food goal). */
+  own?: boolean;
 }
 
 /** Nutrition per 100 g (or 100 ml for drinks). */

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { commonById } from '@/food/common';
-import { buildMealPlan, dayTotals, FOOD_LIKES, MEAL_LIKES, mealToFoods, swapMeal } from '@/plan/mealPlan';
+import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, MEAL_LIKES, mealToFoods, ownMealPlan, rebuildMealPlan, swapMeal, withTotals } from '@/plan/mealPlan';
 import type { EatPattern, FoodAvoid, FoodLike, MealAnswers, MealLike, PlanMeal } from '@/store/types';
 
 // Kept separate from the app's own lists on purpose, so a mistake there gets caught here.
@@ -145,4 +145,33 @@ test('outside southern Africa, plans never suggest pap, biltong or other local f
     const za = buildMealPlan({ foods, meals: [], avoid: [], pattern, region: 'ZA' }, 2400);
     assert.ok(!za.days.flat().some(m => m.items.some(it => it.food === 'jerky')), 'ZA got jerky');
   }
+});
+
+test('Make my own meals: meals go in the right order, the numbers add up, and the app never changes them', () => {
+  // Adding meals: breakfast, lunch and dinner first (each in its place in the day), then snacks at the end.
+  let day: PlanMeal[] = [];
+  for (let i = 0; i < 5; i++) day = addOwnMeal(day);
+  assert.deepEqual(day.map(m => m.slot), ['breakfast', 'lunch', 'dinner', 'snack', 'snack']);
+  const noLunch = addOwnMeal([day[0], day[2]]);
+  assert.deepEqual(noLunch.map(m => m.slot), ['breakfast', 'lunch', 'dinner']);
+
+  // 150 g rice + 200 g chicken breast: exactly what goes into the food diary.
+  const lunch = withTotals({ ...day[1], items: addItem(addItem([], { food: 'rice', g: 150 }), { food: 'chicken-breast', g: 200 }) });
+  assert.equal(lunch.kcal, Math.round((130 * 150) / 100) + Math.round((165 * 200) / 100));
+  assert.equal(lunch.kcal, mealToFoods(lunch, '').reduce((s, f) => s + f.kcal, 0));
+  // Adding the same food again makes it more, instead of a second line.
+  assert.deepEqual(addItem(lunch.items, { food: 'rice', g: 50 }).map(i => i.g), [200, 200]);
+
+  const answers: MealAnswers = { foods: [], meals: [], avoid: [], pattern: 'three' };
+  const plan = ownMealPlan([[day[0], lunch, day[2]], [], [], [], [], [], []], 2000, answers);
+  assert.equal(plan.own, true);
+  assert.equal(plan.days.length, 7);
+  assert.deepEqual(plan.days[0].map(m => m.slot), ['lunch'], 'meals with no food are left out');
+  assert.ok(plan.days[0].every(m => m.custom));
+
+  // A new food goal (check-in, new workout plan) keeps your meals exactly as you made them.
+  const next = rebuildMealPlan(plan, 2400);
+  assert.equal(next.kcal, 2400);
+  assert.deepEqual(next.days, plan.days);
+  assert.equal(next.own, true);
 });

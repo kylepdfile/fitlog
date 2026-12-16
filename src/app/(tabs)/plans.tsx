@@ -1,12 +1,14 @@
 // PLANS: your week, Monday to Sunday: each day's workout (or "Rest day") and meals. Tap a day to
 // see it. If there's no workout or meal plan yet, big buttons ask a few questions and make one.
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Thumb } from '@/components/PlanPhotos';
-import { Button, Card, Screen, SectionTitle } from '@/components/ui';
+import { Sheet } from '@/components/Sheet';
+import { Button, Card, Screen, SectionTitle, Tag } from '@/components/ui';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { kgTo } from '@/lib/util';
@@ -16,7 +18,7 @@ import { weekdayName, weekdayOf } from '@/plan/workoutPlan';
 import { useApp } from '@/store/useApp';
 import { colors, font, photoTextShadow, radius, space } from '@/theme';
 
-function MakeCard({ photo, title, text, button, onPress }: { photo: PlanPhoto; title: string; text: string; button: string; onPress: () => void }) {
+function MakeCard({ photo, title, text, button, onPress, second }: { photo: PlanPhoto; title: string; text: string; button: string; onPress: () => void; second?: { title: string; onPress: () => void } }) {
   const { t } = useTranslation();
   return (
     <Card>
@@ -29,6 +31,7 @@ function MakeCard({ photo, title, text, button, onPress }: { photo: PlanPhoto; t
       </View>
       <Text style={[st.muted, { marginVertical: space.md }]}>{text}</Text>
       <Button title={button} onPress={onPress} />
+      {second && <Button variant="ghost" icon="edit" title={second.title} style={{ marginTop: space.sm }} onPress={second.onPress} />}
     </Card>
   );
 }
@@ -42,6 +45,11 @@ export default function Plans() {
   const plan = useApp(s => s.plans.find(p => p.id === s.currentPlan?.planId && p.schedule));
   const mealPlan = useApp(s => s.mealPlan);
   const today = weekdayOf();
+  const [choosing, setChoosing] = useState(false);
+  const go = (path: '/plan/meal-setup' | '/plan/my-meals') => {
+    setChoosing(false);
+    router.push(path);
+  };
 
   const goalDate = profile ? makePlan(profile).goalDate : undefined;
   const goalLine =
@@ -69,6 +77,7 @@ export default function Plans() {
           text={t('plans.mealCardText', { food: energy.fmt(kcal) })}
           button={t('plans.makeMeal')}
           onPress={() => router.push('/plan/meal-setup')}
+          second={{ title: t('plans.makeOwn'), onPress: () => router.push('/plan/my-meals') }}
         />
       )}
 
@@ -76,6 +85,11 @@ export default function Plans() {
         <>
           <SectionTitle>{t('plans.myWeek')}</SectionTitle>
           <Text style={[st.lead, { marginTop: -space.xs }]}>{t('plans.tapDay')}</Text>
+          {mealPlan?.own && (
+            <View style={{ alignSelf: 'flex-start', marginBottom: space.sm, marginHorizontal: space.xs }}>
+              <Tag accent>{t('plans.ownTag')}</Tag>
+            </View>
+          )}
           {[0, 1, 2, 3, 4, 5, 6].map(d => {
             const dayId = plan?.schedule?.[d];
             const workout = dayId ? plan?.days.find(x => x.id === dayId) : undefined;
@@ -111,9 +125,32 @@ export default function Plans() {
 
       <View style={{ gap: space.sm, marginTop: space.md }}>
         {plan && <Button variant="ghost" icon="edit" title={t('plans.changeWorkout')} onPress={() => router.push('/plan/workout-setup')} />}
-        {mealPlan && <Button variant="ghost" icon="edit" title={t('plans.changeMeal')} onPress={() => router.push('/plan/meal-setup')} />}
+        {mealPlan && <Button variant="ghost" icon="edit" title={t('plans.changeMeal')} onPress={() => setChoosing(true)} />}
         <Button variant="ghost" icon="plans" title={t('plans.allPlans')} onPress={() => router.push('/plan/all')} />
       </View>
+
+      {/* Two ways to change the meal plan: the app picks the meals, or you make them yourself. */}
+      <Sheet visible={choosing} title={t('plans.changeMeal')} onClose={() => setChoosing(false)}>
+        <View style={{ gap: space.sm }}>
+          {(
+            [
+              ['/plan/meal-setup', 'check', t('plans.askAgain'), t('plans.askAgainText')],
+              ['/plan/my-meals', 'edit', t('plans.makeOwn'), t('plans.makeOwnText')],
+            ] as const
+          ).map(([path, icon, title, text]) => (
+            <Pressable key={path} accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => go(path)} style={({ pressed }) => [st.choice, pressed && { opacity: 0.85 }]}>
+              <View style={st.choiceIcon}>
+                <Icon name={icon} size={22} color={colors.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={st.choiceTitle}>{title}</Text>
+                <Text style={st.muted}>{text}</Text>
+              </View>
+              <Icon name="chevron" size={20} color={colors.text2} />
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
     </Screen>
   );
 }
@@ -141,4 +178,7 @@ const st = StyleSheet.create({
   dayName: { color: colors.text, fontSize: font.title, fontWeight: '800' },
   todayTag: { backgroundColor: colors.accent, color: colors.accentInk, fontSize: 11, fontWeight: '800', borderRadius: 8, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 2 },
   dayLine: { fontSize: font.small + 1, marginTop: 2 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, minHeight: 76, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2 },
+  choiceIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  choiceTitle: { color: colors.text, fontSize: font.body + 1, fontWeight: '800', marginBottom: 2 },
 });

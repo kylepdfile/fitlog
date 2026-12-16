@@ -46,7 +46,7 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
   return (
     <View>
       <DayBar meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} />
-      {changed && <DayWarnings meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} onFix={fit} />}
+      {changed && <DayWarnings meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} onFix={plan.own ? undefined : fit} />}
       {editing !== null && <MealEditor day={day} index={editing} eaten={done} onClose={() => setEditing(null)} />}
       {meals.map((m, i) => {
         const done = isToday && eaten.has(`${today}#${i}`);

@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { COMMON_FOODS, commonMatches, goodFor } from '@/food/common';
 import { useEnergy } from '@/lib/names';
 import {
   addItem,
@@ -18,7 +17,6 @@ import {
   itemInfo,
   kcalForMeal,
   mealItemsText,
-  newItem,
   sizeIdea,
   stepItem,
   withTotals,
@@ -27,17 +25,10 @@ import type { MealItem, PlanMeal } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
 import { DayBar, DayWarnings } from './DayCheck';
+import { FoodSearch, type FoodChoice } from './FoodSearch';
 import { Icon } from './Icon';
 import { Thumb } from './PlanPhotos';
-import { Button, IconButton, Input, Tag, toast } from './ui';
-
-type Group = 'all' | 'b' | 'l' | 's' | 'mine';
-interface Choice {
-  key: string;
-  name: string;
-  sub: string;
-  item: MealItem;
-}
+import { Button, IconButton, Tag, toast } from './ui';
 
 export function MealEditor({ day, index, eaten, onClose }: { day: number; index: number; eaten: Set<number>; onClose: () => void }) {
   const { t } = useTranslation();
@@ -45,15 +36,11 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
   const energy = useEnergy();
   const plan = useApp(s => s.mealPlan);
   const proteinGoal = useApp(s => s.settings.proteinGoal);
-  const myFoods = useApp(s => s.myFoods);
-  const days = useApp(s => s.days);
   const replacePlanDay = useApp(s => s.replacePlanDay);
   const [start] = useState(() => plan?.days[day] ?? []);
   const [draft, setDraft] = useState<PlanMeal[]>(start);
   const [tab, setTab] = useState<'edit' | 'pick'>('edit');
   const [adding, setAdding] = useState(false);
-  const [q, setQ] = useState('');
-  const [group, setGroup] = useState<Group>('all');
 
   const meal = draft[index];
   const ideaName = (id: string) => t('planMaker.idea', { returnObjects: true })[id] ?? id;
@@ -71,44 +58,6 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, tab, meal?.slot]);
 
-  // Foods to add: the everyday foods, plus your own foods and foods you scanned or searched before.
-  const mine = useMemo<Choice[]>(() => {
-    const out: Choice[] = myFoods.map(f => ({
-      key: `my:${f.id}`,
-      name: f.name,
-      sub: `${f.portion} · ${energy.fmt(f.kcal)}`,
-      item: { food: 'own', g: 1, own: { name: f.name, portion: f.portion, each: { kcal: f.kcal, protein: f.protein } } },
-    }));
-    const seen = new Set([...out.map(c => c.name.toLowerCase()), ...COMMON_FOODS.map(f => f.name.toLowerCase())]);
-    for (const key of Object.keys(days).sort().reverse()) {
-      for (const f of days[key].food) {
-        const name = f.brand ? `${f.name} (${f.brand})` : f.name;
-        if (f.planMeal || !f.per100?.kcal || !f.amount || seen.has(name.toLowerCase())) continue;
-        seen.add(name.toLowerCase());
-        const unit = f.unit ?? 'g';
-        out.push({ key: `recent:${name}`, name, sub: `${f.amount} ${unit} · ${energy.fmt(f.kcal)}`, item: { food: 'own', g: f.amount, own: { name, unit, per100: f.per100 } } });
-      }
-      if (out.length >= 60) break;
-    }
-    return out;
-  }, [myFoods, days, energy]);
-
-  const choices = useMemo<Choice[]>(() => {
-    const term = q.trim().toLowerCase();
-    const everyday = COMMON_FOODS.filter(f =>
-      group === 'all' ? true : group === 'b' ? goodFor(f, 'breakfast') : group === 'l' ? goodFor(f, 'lunch') || goodFor(f, 'dinner') : group === 's' ? goodFor(f, 'snack') : false,
-    ).map(f => {
-      const item = newItem(f.id)!;
-      const n = itemInfo(item).nums;
-      return { key: f.id, name: f.name, sub: `${f.portion} · ${energy.fmt(n.kcal)} · ${t('mealEdit.proteinG', { g: Math.round(n.protein * 10) / 10 })}`, item };
-    });
-    const list = group === 'mine' ? mine : group === 'all' ? [...everyday, ...mine] : everyday;
-    if (!term) return list;
-    // Everyday foods also match what people call them ("drumstick" finds Chicken drumstick, "wors" finds Boerewors).
-    const called = new Set(COMMON_FOODS.filter(f => commonMatches(f, term)).map(f => f.id));
-    return list.filter(c => called.has(c.key) || c.name.toLowerCase().includes(term));
-  }, [q, group, mine, energy, t]);
-
   if (!plan || !meal) return null;
 
   /** Change this meal's foods by hand: from now on it's "your way" and the app won't resize it. */
@@ -123,10 +72,9 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
     const off = dayChecks(next, goal, 0).some(c => c.kind === 'over' || c.kind === 'under');
     toast(t(off ? 'mealEdit.fitCant' : 'mealEdit.fitDone'));
   };
-  const add = (c: Choice) => {
+  const add = (c: FoodChoice) => {
     change(addItem(meal.items, c.item));
     setAdding(false);
-    setQ('');
     toast(t('mealEdit.added', { name: c.name }));
   };
   const save = () => {
@@ -150,33 +98,7 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
           </View>
 
           {adding ? (
-            <>
-              <Input value={q} onChangeText={setQ} placeholder={t('mealEdit.search')} accessibilityLabel={t('mealEdit.search')} autoCorrect={false} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginVertical: space.sm }} contentContainerStyle={{ gap: space.xs }}>
-                {(['all', 'b', 'l', 's', 'mine'] as Group[]).map(g => (
-                  <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: g === group }} onPress={() => setGroup(g)} style={[st.chip, g === group && st.chipOn]}>
-                    <Text style={[st.chipText, g === group && { color: colors.accentInk, fontWeight: '700' }]}>{t(`mealEdit.group.${g}`)}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <FlatList
-                data={choices}
-                keyExtractor={c => c.key}
-                keyboardShouldPersistTaps="handled"
-                ListEmptyComponent={<Text style={st.empty}>{t(group === 'mine' && !q.trim() ? 'mealEdit.mineEmpty' : 'mealEdit.noMatch')}</Text>}
-                renderItem={({ item: c }) => (
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('mealEdit.addNamed', { name: c.name })} onPress={() => add(c)} style={({ pressed }) => [st.food, pressed && { backgroundColor: colors.surface2 }]}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={st.name}>{c.name}</Text>
-                      <Text style={st.muted}>{c.sub}</Text>
-                    </View>
-                    <View style={st.plus}>
-                      <Icon name="add" size={20} color={colors.accentInk} />
-                    </View>
-                  </Pressable>
-                )}
-              />
-            </>
+            <FoodSearch onPick={add} />
           ) : (
             <>
               <View style={st.tabs} accessibilityRole="tablist">
@@ -255,14 +177,14 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
                       </View>
                     );
                   })}
-                  <Pressable accessibilityRole="button" onPress={() => { setGroup('all'); setAdding(true); }} style={st.addBtn}>
+                  <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={st.addBtn}>
                     <Icon name="add" size={20} />
                     <Text style={st.name}>{t('mealEdit.addFood')}</Text>
                   </Pressable>
 
                   <Text style={st.label}>{t('mealEdit.wholeDay')}</Text>
                   <DayBar meals={draft} goal={goal} proteinGoal={proteinGoal} />
-                  <DayWarnings meals={draft} goal={goal} proteinGoal={proteinGoal} mealIndex={index} showOk onFix={fit} />
+                  <DayWarnings meals={draft} goal={goal} proteinGoal={proteinGoal} mealIndex={index} showOk onFix={plan.own ? undefined : fit} />
                   {(meal.custom || meal.idea !== start[index]?.idea) && start[index] && (
                     <Button small variant="ghost" title={t('mealEdit.reset')} style={{ alignSelf: 'flex-start', marginTop: space.md }} onPress={() => setDraft(d => d.map((m, i) => (i === index ? start[index] : m)))} />
                   )}
@@ -305,10 +227,4 @@ const st = StyleSheet.create({
   foot: { flexDirection: 'row', gap: space.sm, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   idea: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface2, borderRadius: radius.lg, padding: space.sm, marginBottom: space.sm, borderWidth: 2, borderColor: 'transparent' },
   ideaOn: { borderColor: colors.accent },
-  chip: { paddingHorizontal: space.md, minHeight: 36, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface2 },
-  chipOn: { backgroundColor: colors.accent },
-  chipText: { color: colors.text2, fontSize: font.small + 1 },
-  food: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  plus: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  empty: { color: colors.text2, textAlign: 'center', padding: space.lg },
 });

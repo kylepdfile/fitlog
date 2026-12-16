@@ -70,7 +70,9 @@ export function DayWarnings({
         const text =
           c.kind === 'protein'
             ? t('mealEdit.proteinText', { have: c.have, goal: c.goal })
-            : t(`mealEdit.${c.kind}Text`, { food: energy.fmt(c.kcal), goal: energy.fmt(goal), meal: meal(c) });
+            : (c.kind === 'over' || c.kind === 'under') && !onFix
+              ? t(`mealEdit.${c.kind}TextOwn`, { food: energy.fmt(c.kcal), goal: energy.fmt(goal) }) // your own meals: the app won't change them
+              : t(`mealEdit.${c.kind}Text`, { food: energy.fmt(c.kcal), goal: energy.fmt(goal), meal: meal(c) });
         return (
           <View key={c.kind} style={[st.box, bad ? st.bad : st.warn]} accessibilityRole="alert">
             <Icon name="warning" size={20} color={bad ? colors.critical : colors.warn} />

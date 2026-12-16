@@ -150,7 +150,8 @@ export default function CheckInScreen() {
   const days = useApp(s => s.days);
   const kcalNow = useApp(s => s.settings.calorieGoal);
   const stepGoal = useApp(s => s.settings.stepGoal);
-  const mealPlanKcal = useApp(s => s.mealPlan?.kcal);
+  // Your own meals never change by themselves, so only an app-made plan "changes to match".
+  const mealPlanKcal = useApp(s => (s.mealPlan?.own ? undefined : s.mealPlan?.kcal));
   const finishCheckIn = useApp(s => s.finishCheckIn);
   const logBodyWeight = useApp(s => s.logBodyWeight);
   const energy = useEnergy();

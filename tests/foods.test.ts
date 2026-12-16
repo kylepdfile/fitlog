@@ -49,6 +49,17 @@ test('everyday foods match official food tables (USDA FoodData Central, SA food 
     pretzels: 384, 'tortilla-chips': 472, 'rice-cakes': 387, crackers: 455, 'dark-chocolate': 598, 'ice-cream': 221, 'frozen-yoghurt': 159,
     donut: 421, cake: 389, cheesecake: 321, brownie: 405, 'apple-pie': 237, custard: 97, sweets: 396, milkshake: 112, smoothie: 66, 'choc-milk': 76,
     'apple-juice': 46, 'coconut-water': 19, 'diet-cola': 2, soda: 48, 'sports-drink': 26, 'iced-tea': 45, cider: 56, spirits: 231,
+    // Meats, fish and beans added in 1.9.3, from the same USDA tables.
+    'lean-mince': 193, 'mince-10': 230, 'beef-patty': 270, ribeye: 260, sirloin: 239, 't-bone': 252, 'fillet-steak': 273, flank: 192,
+    'roast-beef-joint': 206, 'pot-roast': 251, brisket: 291, 'short-ribs': 471, 'stew-beef': 251, oxtail: 257, 'corned-beef': 250,
+    'beef-liver': 175, kidneys: 158, tongue: 284, tripe: 94, 'beef-sausage': 332, 'beef-curry': 113, stroganoff: 150, veal: 158,
+    'lamb-mince': 283, 'lamb-leg': 258, 'lamb-shank': 243, 'lamb-shoulder': 337, 'lamb-ribs': 340, goat: 143, venison: 167, ostrich: 155,
+    rabbit: 197, duck: 202, 'chicken-mince': 189, 'pork-belly': 404, 'pork-fillet': 147, 'pork-roast': 292, 'pork-mince': 297,
+    'pulled-pork': 168, gammon: 165, 'turkey-bacon': 368, salami: 425, pepperoni: 504, chorizo: 341, 'tuna-steak': 130, 'canned-salmon': 138,
+    'smoked-salmon': 117, mackerel: 262, trout: 168, kippers: 217, snapper: 128, catfish: 144, swordfish: 172, sole: 86, anchovies: 210,
+    calamari: 155, 'fried-calamari': 234, mussels: 109, crab: 115, lobster: 89, crayfish: 143, 'butter-beans': 115, 'white-beans': 139,
+    'pinto-beans': 143, 'sugar-beans': 136, 'black-eyed-peas': 116, 'split-peas': 118, 'mung-beans': 105, 'broad-beans': 110, soybeans: 172,
+    adzuki: 128, 'pigeon-peas': 121,
   };
   for (const [id, kcal] of Object.entries(reference)) {
     const f = commonById(id);
@@ -63,6 +74,11 @@ test('searching finds foods by what people call them', () => {
     assert.ok(find(term).includes(id), `"${term}" should find ${id}`);
   // Every kind of chicken shows up when you type "chicken".
   for (const id of ['chicken-breast', 'chicken', 'drumstick', 'thigh', 'wings', 'fried-chicken', 'nuggets']) assert.ok(find('chicken').includes(id), `"chicken" should find ${id}`);
+  // Lots of beef, lamb, pork and beans to pick from.
+  for (const [term, least] of [['beef', 15], ['lamb', 6], ['pork', 6], ['beans', 12], ['steak', 6]] as const)
+    assert.ok(find(term).length >= least, `"${term}" finds only ${find(term).length} foods`);
+  for (const [term, id] of [['ground beef', 'mince'], ['ribeye', 'ribeye'], ['sugar beans', 'sugar-beans'], ['cannellini', 'white-beans'], ['oxtail', 'oxtail']] as const)
+    assert.ok(find(term).includes(id), `"${term}" should find ${id}`);
 });
 
 test('adding a food adds the right amount', () => {

@@ -581,6 +581,8 @@ export function dayChecks(meals: PlanMeal[], goal: number, proteinGoal: number, 
 
 /** A new plan for a new food goal that keeps the meals someone changed by hand (the rest fit around them). */
 export function rebuildMealPlan(old: MealPlan, kcal: number): MealPlan {
+  // Meals someone made themselves stay exactly as they are; only the goal they're checked against changes.
+  if (old.own) return { ...old, kcal, updatedAt: Date.now() };
   const fresh = buildMealPlan(old.answers, kcal);
   fresh.days = fresh.days.map((day, d) => {
     const mine = new Set<number>();
@@ -594,4 +596,31 @@ export function rebuildMealPlan(old: MealPlan, kcal: number): MealPlan {
     return mine.size ? fitDay(out, old.answers, kcal, mine) : out;
   });
   return fresh;
+}
+
+// ---------- "Make my own meals": a whole week made by hand ----------
+
+const MAIN_ORDER: Meal[] = ['breakfast', 'lunch', 'dinner'];
+
+/** A new empty meal for a day: the first of breakfast, lunch and dinner it doesn't have yet (in the
+ *  right place in the day), otherwise a snack at the end. */
+export function addOwnMeal(meals: PlanMeal[]): PlanMeal[] {
+  const used = new Set(meals.map(m => m.slot));
+  const slot = MAIN_ORDER.find(s => !used.has(s)) ?? 'snack';
+  const meal: PlanMeal = { idea: 'own', slot, items: [], kcal: 0, protein: 0, carbs: 0, fat: 0, custom: true };
+  if (slot === 'snack') return [...meals, meal];
+  const rank = (s: Meal) => MAIN_ORDER.indexOf(s);
+  const at = meals.findIndex(m => m.slot !== 'snack' && rank(m.slot) > rank(slot));
+  return at < 0 ? [...meals, meal] : [...meals.slice(0, at), meal, ...meals.slice(at)];
+}
+
+/** The week someone made, as their meal plan: empty meals left out, every meal "their way" so the app never resizes it. */
+export function ownMealPlan(days: PlanMeal[][], kcal: number, answers: MealAnswers): MealPlan {
+  return {
+    kcal,
+    answers,
+    own: true,
+    updatedAt: Date.now(),
+    days: Array.from({ length: 7 }, (_, d) => (days[d] ?? []).filter(m => m.items.length).map(m => withTotals({ ...m, custom: true }))),
+  };
 }
