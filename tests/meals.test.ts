@@ -127,3 +127,22 @@ test('Swap keeps the day adding up and never changes eaten meals', () => {
     }
   }
 });
+
+test('outside southern Africa, plans never suggest pap, biltong or other local foods', () => {
+  const foods: FoodLike[] = FOOD_LIKES.map(f => f.v); // likes everything, pap included
+  for (const pattern of ['three', 'snacks', 'five'] as EatPattern[]) {
+    for (const region of ['US', 'GB', 'DE', 'IN', 'AU', null]) {
+      const a: MealAnswers = { foods: region ? foods : [], meals: [], avoid: [], pattern, region };
+      const plan = buildMealPlan(a, 2400);
+      const used = plan.days.flat().flatMap(m => m.items.map(it => it.food));
+      for (const id of used) {
+        const f = commonById(id);
+        if (region) assert.ok(!f?.local, `${region}: ${id} is a southern African food`);
+      }
+      if (region) assert.ok(!used.includes('biltong'), `${region} got biltong`);
+    }
+    // In South Africa nothing changes: no beef jerky, biltong instead.
+    const za = buildMealPlan({ foods, meals: [], avoid: [], pattern, region: 'ZA' }, 2400);
+    assert.ok(!za.days.flat().some(m => m.items.some(it => it.food === 'jerky')), 'ZA got jerky');
+  }
+});

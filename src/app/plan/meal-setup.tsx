@@ -8,6 +8,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PhotoGrid, PhotoTile, planPageStyles, QTitle, QuestionPage, Thumb } from '@/components/PlanPhotos';
 import { Icon } from '@/components/Icon';
 import { Button, toast } from '@/components/ui';
+import { SOUTHERN_AFRICA } from '@/food/common';
+import { deviceRegion } from '@/food/region';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { kgTo } from '@/lib/util';
@@ -33,7 +35,9 @@ export default function MealSetup() {
   const kcal = useApp(s => s.settings.calorieGoal);
   const profile = useApp(s => s.profile);
   const weightUnit = useApp(s => s.settings.weightUnit);
-  const [a, setA] = useState<MealAnswers>(() => saved ?? { foods: [], meals: [], avoid: [], pattern: 'snacks' });
+  const [a, setA] = useState<MealAnswers>(() => ({ ...(saved ?? { foods: [], meals: [], avoid: [], pattern: 'snacks' }), region: deviceRegion() }));
+  // Pap is an everyday food in southern Africa only; elsewhere it isn't offered (unless picked before).
+  const foodLikes = FOOD_LIKES.filter(f => f.v !== 'pap' || !a.region || SOUTHERN_AFRICA.has(a.region) || a.foods.includes('pap'));
   const [step, setStep] = useState(0); // 0 foods, 1 meals, 2 last bit, 3 result
   const [day, setDay] = useState(weekdayOf());
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
@@ -50,7 +54,7 @@ export default function MealSetup() {
         onBack={back}
         buttons={<Button title={t('planMaker.next')} style={planPageStyles.bigBtn} onPress={() => (a.foods.length >= 3 ? setStep(1) : toast(t('planMaker.pickFoods')))} />}>
         <PhotoGrid cols={3}>
-          {FOOD_LIKES.map(f => (
+          {foodLikes.map(f => (
             <PhotoTile key={f.v} photo={f.photo} height={100} label={t(`planMaker.foods.${f.v}`)} selected={a.foods.includes(f.v)} onPress={() => setA(x => ({ ...x, foods: toggle(x.foods, f.v) }))} />
           ))}
         </PhotoGrid>

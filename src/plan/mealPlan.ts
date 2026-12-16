@@ -2,7 +2,7 @@
 // don't eat, and how they like to eat. Every day adds up to the food target from their plan
 // (the number on the welcome graph). Meals are built from FitLog's everyday foods, so
 // "I ate it" can add them to the food diary with real numbers.
-import { commonById, commonToFood } from '@/food/common';
+import { commonById, commonToFood, SOUTHERN_AFRICA } from '@/food/common';
 import type { EatPattern, FoodAvoid, FoodItem, FoodLike, Meal, MealAnswers, MealLike, MealPlan, Per100, MealItem, PlanMeal } from '@/store/types';
 import type { PlanPhoto } from './photos';
 
@@ -18,6 +18,7 @@ interface Idea {
   parts: Part[];
   like?: MealLike; // the "which meals sound good?" tick it belongs to
   grow?: boolean; // a snack that can be a double portion for big eaters (its name has no count)
+  elsewhere?: boolean; // only outside southern Africa (there they get the local version, e.g. biltong instead of jerky)
 }
 
 // prettier-ignore
@@ -67,6 +68,7 @@ const IDEAS: Idea[] = [
   { id: 'peanuts', slots: ['s'], photo: 'nuts', needs: ['nuts'], grow: true, parts: [['peanuts', 1]] },
   { id: 'boiledEggs', slots: ['s'], photo: 'eggs', needs: ['eggs'], parts: [['egg', 2]] },
   { id: 'biltong', slots: ['s'], photo: 'beef', needs: ['beef'], grow: true, parts: [['biltong', 0.6]] },
+  { id: 'jerky', slots: ['s'], photo: 'beef', needs: ['beef'], grow: true, elsewhere: true, parts: [['jerky', 1]] },
   { id: 'fruitBowl', slots: ['s'], photo: 'fruit', needs: ['fruit'], grow: true, parts: [['banana', 1], ['apple', 1], ['strawberries', 0.5]] },
   { id: 'nutsBanana', slots: ['s'], photo: 'nuts', needs: ['nuts', 'fruit'], parts: [['peanuts', 0.7], ['banana', 1]] },
   { id: 'cheeseToast', slots: ['s'], photo: 'cheese', needs: ['cheese', 'bread'], parts: [['brown-bread', 1], ['cheese', 1]] },
@@ -74,7 +76,7 @@ const IDEAS: Idea[] = [
   { id: 'cheeseApple', slots: ['s'], photo: 'cheese', needs: ['cheese', 'fruit'], parts: [['cheese', 1.5], ['apple', 1]] },
 ];
 
-const MEAT = new Set(['chicken-breast', 'chicken', 'mince', 'steak', 'boerewors', 'biltong', 'beef-stew', 'burger', 'wrap', 'bacon']);
+const MEAT = new Set(['chicken-breast', 'chicken', 'mince', 'steak', 'boerewors', 'biltong', 'jerky', 'beef-stew', 'burger', 'wrap', 'bacon']);
 const PORK = new Set(['bacon', 'boerewors']);
 const FISH = new Set(['fish', 'tuna']);
 const DAIRY = new Set(['milk', 'yoghurt', 'cheese', 'pizza', 'pancake']);
@@ -87,8 +89,13 @@ function partAllowed(food: string, avoid: FoodAvoid[]) {
   return true;
 }
 
+/** Does this person live where the southern African foods (pap, biltong...) are everyday food? Plans made before
+ *  the app knew the country count as yes, so they stay as they were. */
+const localEater = (a: MealAnswers) => !a.region || SOUTHERN_AFRICA.has(a.region);
+
 /** The foods of an idea this person gets (optional ones only when liked and allowed), or null if it doesn't fit. */
 function partsFor(idea: Idea, a: MealAnswers, strict: boolean): Part[] | null {
+  if (idea.elsewhere && localEater(a)) return null;
   const likes = new Set(a.foods);
   if (strict && likes.size && !idea.needs.every(n => likes.has(n))) return null;
   // Ideas without a main food (pancakes, pizza) only when that meal was ticked.
@@ -96,7 +103,7 @@ function partsFor(idea: Idea, a: MealAnswers, strict: boolean): Part[] | null {
   const out: Part[] = [];
   for (const p of idea.parts) {
     const optional = !!p[2];
-    if (!partAllowed(p[0], a.avoid)) {
+    if (!partAllowed(p[0], a.avoid) || (commonById(p[0])?.local && !localEater(a))) {
       if (optional) continue;
       return null; // a main food they don't eat
     }
@@ -139,6 +146,10 @@ const PIECES: Record<string, [step: number, most: number]> = {
   pizza: [1, 4], chicken: [1, 3], fish: [1, 2], yoghurt: [1, 2], avocado: [0.5, 1], potato: [0.5, 3], steak: [0.25, 1.5],
   // Not in any ready-made meal, but counted in pieces when someone adds them in the meal editor.
   toast: [1, 4], orange: [1, 2], rusk: [1, 3], muffin: [1, 2], vetkoek: [1, 2], sandwich: [1, 2], 'protein-bar': [1, 2], biscuit: [1, 4], chocolate: [0.5, 2],
+  bagel: [1, 2], croissant: [1, 2], 'english-muffin': [1, 2], waffle: [1, 3], 'hash-browns': [1, 3], 'hot-dog': [1, 2], taco: [1, 3], burrito: [1, 2],
+  kiwi: [1, 3], plum: [1, 3], apricot: [1, 4], figs: [1, 4], guava: [1, 3], donut: [1, 2], pita: [1, 2], tortilla: [1, 3], naan: [1, 2], roti: [1, 3],
+  drumstick: [1, 4], thigh: [1, 3], 'fried-chicken': [1, 3], 'pork-chop': [1, 2], 'lamb-chop': [1, 3], viennas: [1, 4], 'meat-pie': [1, 1],
+  salmon: [1, 2], roll: [1, 3], mielie: [1, 2], pear: [1, 1], peach: [1, 2], naartjie: [1, 3],
 };
 // The most of a food (g or ml) in one meal; anything not listed: 450.
 const MOST_G: Record<string, number> = {

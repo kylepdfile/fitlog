@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { checkedKcal, checkTypedEnergy, missingMacros } from '@/food/energy';
 import { toProduct } from '@/food/offProduct';
-import { COMMON_FOODS, commonById, commonToFood } from '@/food/common';
+import { COMMON_FOODS, commonById, commonMatches, commonToFood, suggestFor } from '@/food/common';
 import { kcalTo, KJ_PER_KCAL, toKcal } from '@/lib/util';
 
 test('every built-in food has believable numbers', () => {
@@ -28,12 +28,41 @@ test('everyday foods match official food tables (USDA FoodData Central, SA food 
     'peanut-butter': 588, butter: 717, cheese: 403, sugar: 387, 'chicken-breast': 165, rice: 130, 'brown-rice': 112,
     pasta: 158, potato: 87, 'sweet-potato': 90, broccoli: 34, tomato: 18, carrot: 41, lentils: 116, 'baked-beans': 94,
     peanuts: 567, strawberries: 32, grapes: 69, tuna: 116, fish: 105, honey: 304, beer: 43, wine: 83, cooldrink: 42,
+    // Added in 1.9.2, straight from USDA FoodData Central (SR Legacy and FNDDS), as eaten.
+    bagel: 264, croissant: 406, 'english-muffin': 270, waffle: 312, 'french-toast': 229, 'hash-browns': 197, sausage: 325, 'granola-bar': 443,
+    'maple-syrup': 260, 'choc-spread': 539, 'cream-cheese': 350, 'low-fat-milk': 50, 'skim-milk': 34, 'almond-milk': 15, 'oat-milk': 45,
+    'soy-milk': 43, 'black-coffee': 1, 'hot-chocolate': 91, 'rye-bread': 259, sourdough: 272, pita: 275, tortilla: 306, naan: 291, roti: 297,
+    granola: 489, 'greek-yoghurt': 94, 'cottage-cheese': 98, drumstick: 191, thigh: 232, wings: 254, 'fried-chicken': 267, nuggets: 307,
+    'chicken-livers': 167, 'chicken-curry': 107, turkey: 136, 'deli-turkey': 106, 'roast-beef': 115, meatballs: 286, ribs: 397, 'turkey-mince': 203,
+    'pork-chop': 209, 'lamb-chop': 297, ham: 164, viennas: 322, 'hot-dog': 296, salmon: 206, tilapia: 128, 'fried-fish': 219, pilchards: 185,
+    prawns: 99, 'fish-fingers': 277, tofu: 144, tempeh: 195, edamame: 121, falafel: 333, paneer: 299, chickpeas: 164, 'kidney-beans': 127,
+    'black-beans': 132, 'refried-beans': 90, dal: 145, chili: 107, burrito: 298, taco: 246, quesadilla: 294, nachos: 343, 'fried-rice': 174,
+    'instant-noodles': 440, ramen: 127, 'egg-noodles': 138, 'rice-noodles': 108, 'pad-thai': 154, sushi: 94, biryani: 104, lasagne: 139,
+    'spag-bol': 121, 'mac-cheese': 223, gyro: 184, 'grilled-cheese': 343, pbj: 361, mash: 114, 'roast-potatoes': 126, 'potato-salad': 143,
+    coleslaw: 117, couscous: 111, quinoa: 120, roll: 279, peas: 78, 'green-beans': 35, butternut: 40, pumpkin: 20, spinach: 23, cabbage: 23,
+    cauliflower: 23, zucchini: 15, eggplant: 35, pepper: 26, onion: 44, kale: 36, asparagus: 22, brussels: 36, mushrooms: 28, beetroot: 65,
+    olives: 116, mozzarella: 299, feta: 265, parmesan: 420, 'sour-cream': 198, cream: 340, mayo: 680, oil: 884, ketchup: 101, 'bbq-sauce': 172,
+    'soy-sauce': 53, ranch: 430, vinaigrette: 240, pesto: 426, gravy: 53, mustard: 60, hummus: 237, guacamole: 155, salsa: 29, mango: 60, pear: 57,
+    pineapple: 50, watermelon: 30, melon: 34, naartjie: 53, peach: 39, kiwi: 61, cherries: 63, plum: 46, papaya: 43, grapefruit: 42, raspberries: 52,
+    blackberries: 43, apricot: 48, 'dried-apricots': 241, lychee: 66, guava: 68, pomegranate: 83, figs: 74, raisins: 299, dates: 282, almonds: 579,
+    cashews: 553, walnuts: 654, 'trail-mix': 462, 'sunflower-seeds': 582, 'pumpkin-seeds': 574, chia: 486, 'almond-butter': 614, jerky: 410,
+    pretzels: 384, 'tortilla-chips': 472, 'rice-cakes': 387, crackers: 455, 'dark-chocolate': 598, 'ice-cream': 221, 'frozen-yoghurt': 159,
+    donut: 421, cake: 389, cheesecake: 321, brownie: 405, 'apple-pie': 237, custard: 97, sweets: 396, milkshake: 112, smoothie: 66, 'choc-milk': 76,
+    'apple-juice': 46, 'coconut-water': 19, 'diet-cola': 2, soda: 48, 'sports-drink': 26, 'iced-tea': 45, cider: 56, spirits: 231,
   };
   for (const [id, kcal] of Object.entries(reference)) {
     const f = commonById(id);
     if (!f) assert.fail(`missing ${id}`);
     assert.ok(Math.abs(f.kcal - kcal) <= kcal * 0.1, `${id}: ${f.kcal} vs ${kcal} in the tables`);
   }
+});
+
+test('searching finds foods by what people call them', () => {
+  const find = (term: string) => COMMON_FOODS.filter(f => commonMatches(f, term)).map(f => f.id);
+  for (const [term, id] of [['drumstick', 'drumstick'], ['thigh', 'thigh'], ['wings', 'wings'], ['wors', 'boerewors'], ['mielie', 'mielie'], ['naartjie', 'naartjie']] as const)
+    assert.ok(find(term).includes(id), `"${term}" should find ${id}`);
+  // Every kind of chicken shows up when you type "chicken".
+  for (const id of ['chicken-breast', 'chicken', 'drumstick', 'thigh', 'wings', 'fried-chicken', 'nuggets']) assert.ok(find('chicken').includes(id), `"chicken" should find ${id}`);
 });
 
 test('adding a food adds the right amount', () => {
@@ -116,4 +145,23 @@ test('energy typed from a label is checked against protein, carbs and fat', () =
   assert.equal(checkTypedEnergy(undefined, 'kcal', predator).kind, 'unknown');
   // Water: 0 is fine.
   assert.equal(checkTypedEnergy(0, 'kcal', { protein: 0, carbs: 0, fat: 0 }).kind, 'ok');
+});
+
+test('no two foods answer to the same name ("say what you ate" picks the right one)', () => {
+  const owner = new Map<string, string>();
+  for (const f of COMMON_FOODS)
+    for (const w of f.words) {
+      assert.ok(!owner.has(w), `"${w}" is used by both ${owner.get(w)} and ${f.id}`);
+      owner.set(w, f.id);
+    }
+});
+
+test('southern African foods are suggested only there; everyone can still search for them', () => {
+  const pap = commonById('pap')!;
+  assert.equal(suggestFor(pap, 'ZA'), true);
+  assert.equal(suggestFor(pap, 'NA'), true);
+  assert.equal(suggestFor(pap, 'US'), false);
+  assert.equal(suggestFor(commonById('egg')!, 'US'), true);
+  assert.ok(COMMON_FOODS.filter(f => commonMatches(f, 'pap')).some(f => f.id === 'pap'));
+  assert.equal(commonById('energy-drink'), undefined); // too vague to be useful: scan the can instead
 });

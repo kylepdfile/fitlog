@@ -6,7 +6,8 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { FoodRow } from '@/components/FoodRow';
 import { Button, Card, CardTitle, confirm, Empty, IconButton, Input, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
-import { COMMON_FOODS, commonToFood, goodFor, type CommonFood } from '@/food/common';
+import { COMMON_FOODS, commonMatches, commonToFood, goodFor, suggestFor, type CommonFood } from '@/food/common';
+import { deviceRegion } from '@/food/region';
 import { defaultMeal, isMeal, MEALS, recentFoods } from '@/food/meals';
 import { rememberProduct, searchFoods, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
@@ -23,7 +24,13 @@ const isTab = (v: unknown): v is Tab => v === 'ideas' || v === 'meals' || v === 
 function matchCommon(q: string): CommonFood[] {
   const w = q.trim().toLowerCase();
   if (w.length < 2) return [];
-  return COMMON_FOODS.filter(f => f.name.toLowerCase().includes(w) || f.words.some(x => x.includes(w))).slice(0, 6);
+  // Best matches first: names that start with the word, then names that have it, then other names for the food.
+  const rank = (f: CommonFood) => (f.name.toLowerCase().startsWith(w) ? 0 : f.name.toLowerCase().includes(w) ? 1 : 2);
+  return COMMON_FOODS.filter(f => commonMatches(f, w))
+    .map((f, i) => ({ f, i, r: rank(f) }))
+    .sort((x, y) => x.r - y.r || x.i - y.i)
+    .slice(0, 12)
+    .map(x => x.f);
 }
 
 export default function FoodSearch() {
@@ -52,7 +59,8 @@ export default function FoodSearch() {
   }, [days, meal]);
   const ideas = useMemo(() => {
     const had = new Set(recent.map(f => f.name.toLowerCase()));
-    return COMMON_FOODS.filter(f => goodFor(f, meal) && !had.has(f.name.toLowerCase())).slice(0, 10);
+    const region = deviceRegion();
+    return COMMON_FOODS.filter(f => goodFor(f, meal) && suggestFor(f, region) && !had.has(f.name.toLowerCase())).slice(0, 10);
   }, [recent, meal]);
 
   const typed = query.trim();

@@ -35,7 +35,7 @@ test('everyday foods: protein, carbs and fat add up to the calories', () => {
   for (const f of COMMON_FOODS) {
     assert.ok(f.carbs >= 0 && f.carbs <= 100 && f.fat >= 0 && f.fat <= 100, `${f.id}: ${f.carbs} g carbs, ${f.fat} g fat`);
     assert.ok(f.protein + f.carbs + f.fat <= 101, `${f.id}: more than 100 g of nutrients in 100 g`);
-    if (f.id === 'beer' || f.id === 'wine') continue; // most of their energy is alcohol
+    if (['beer', 'wine', 'cider', 'spirits'].includes(f.id)) continue; // most of their energy is alcohol
     // 4 kcal per gram of protein and carbs, 9 per gram of fat (fibre makes fruit and veg read a bit high).
     const sum = f.protein * 4 + f.carbs * 4 + f.fat * 9;
     assert.ok(Math.abs(sum - f.kcal) <= Math.max(10, f.kcal * 0.15), `${f.id}: ${sum.toFixed(0)} kcal from nutrients vs ${f.kcal}`);

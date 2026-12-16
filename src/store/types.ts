@@ -98,6 +98,8 @@ export interface MealAnswers {
   meals: MealLike[];
   avoid: FoodAvoid[];
   pattern: EatPattern;
+  /** The phone's country when the plan was made (e.g. 'ZA'), so it suggests foods people there eat. */
+  region?: string | null;
 }
 
 /** A food of your own in a plan meal: numbers per 100 g/ml (scanned or searched foods) or per portion (foods you typed in). */

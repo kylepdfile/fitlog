@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { COMMON_FOODS, goodFor } from '@/food/common';
+import { COMMON_FOODS, commonMatches, goodFor } from '@/food/common';
 import { useEnergy } from '@/lib/names';
 import {
   addItem,
@@ -103,7 +103,10 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
       return { key: f.id, name: f.name, sub: `${f.portion} · ${energy.fmt(n.kcal)} · ${t('mealEdit.proteinG', { g: Math.round(n.protein * 10) / 10 })}`, item };
     });
     const list = group === 'mine' ? mine : group === 'all' ? [...everyday, ...mine] : everyday;
-    return term ? list.filter(c => c.name.toLowerCase().includes(term)) : list;
+    if (!term) return list;
+    // Everyday foods also match what people call them ("drumstick" finds Chicken drumstick, "wors" finds Boerewors).
+    const called = new Set(COMMON_FOODS.filter(f => commonMatches(f, term)).map(f => f.id));
+    return list.filter(c => called.has(c.key) || c.name.toLowerCase().includes(term));
   }, [q, group, mine, energy, t]);
 
   if (!plan || !meal) return null;
