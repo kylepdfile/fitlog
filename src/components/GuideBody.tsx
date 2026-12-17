@@ -177,7 +177,7 @@ const st = StyleSheet.create({
   hold: { color: colors.accent, fontSize: font.small + 1, fontWeight: '700' },
   mus: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line },
-  chipMain: { backgroundColor: 'rgba(255,122,61,0.18)', borderColor: colors.accent },
+  chipMain: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   chipText: { color: colors.text2, fontSize: font.small + 1, fontWeight: '600' },
   bullet: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   num: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },

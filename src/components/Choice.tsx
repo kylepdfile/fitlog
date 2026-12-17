@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, font, radius, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
-const picked = { borderColor: colors.accent, borderWidth: 2, backgroundColor: 'rgba(255,122,61,0.26)' } as const;
+const picked = { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft } as const;
 
 /** One big answer button (e.g. "Lose some weight"). */
 export function Choice({ label, sub, icon, selected, onPress }: { label: string; sub?: string; icon?: IconName; selected: boolean; onPress: () => void }) {

@@ -96,7 +96,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 export function CardTitle({ icon, children, right }: { icon?: IconName; children: ReactNode; right?: ReactNode }) {
   return (
     <View style={[styles.row, { marginBottom: space.md }]}>
-      {icon && <Icon name={icon} size={20} color={colors.accent} />}
+      {icon && <Icon name={icon} size={20} color={colors.brand} />}
       <Text style={styles.h2} numberOfLines={1}>
         {children}
       </Text>
@@ -259,7 +259,7 @@ export function Segmented<T extends string>({ value, options, onChange, style }:
 
 export function Tag({ children, accent }: { children: ReactNode; accent?: boolean }) {
   return (
-    <View style={[styles.tag, accent && { backgroundColor: 'rgba(255,122,61,0.15)' }]}>
+    <View style={[styles.tag, accent && { backgroundColor: colors.accentSoft }]}>
       <Text style={[styles.tagText, accent && { color: colors.accent }]}>{children}</Text>
     </View>
   );

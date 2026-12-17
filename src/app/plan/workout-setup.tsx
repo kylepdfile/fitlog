@@ -274,7 +274,7 @@ const st = StyleSheet.create({
     fontSize: font.small,
     overflow: 'hidden',
   },
-  dayOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: 'rgba(255,122,61,0.3)' },
+  dayOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
   box: { backgroundColor: colors.glass, borderColor: colors.glassLine, borderWidth: 1, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md },
   boxTitle: { color: colors.text, fontSize: font.title, fontWeight: '800' },
   boxText: { color: colors.text2, fontSize: font.small, lineHeight: 19, marginTop: 2 },

@@ -22,7 +22,7 @@ export function PlanGraph({ fromLabel, toLabel, startLabel, endLabel, a11y }: { 
         <Svg width={w} height={h}>
           <Line x1={x0 - 8} y1={y1 + 18} x2={x1 + 8} y2={y1 + 18} stroke="rgba(255,255,255,0.2)" strokeWidth={1} />
           <Path d={`M${x0} ${y0} C ${mid - 20} ${y0 + 8}, ${mid + 20} ${y1 - 8}, ${x1} ${y1}`} fill="none" stroke={colors.accent} strokeWidth={4} strokeLinecap="round" />
-          <Circle cx={x0} cy={y0} r={7} fill="#ffffff" stroke={colors.accent} strokeWidth={3} />
+          <Circle cx={x0} cy={y0} r={7} fill="#ffffff" stroke={colors.brand} strokeWidth={3} />
           <Circle cx={x1} cy={y1} r={7} fill={colors.good} stroke="#ffffff" strokeWidth={3} />
           <SvgText fontFamily={FONT} x={x0 - 6} y={y0 - 16} fill="#ffffff" fontSize={14} fontWeight="700">
             {fromLabel}

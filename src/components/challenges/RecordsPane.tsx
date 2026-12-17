@@ -116,7 +116,7 @@ export function RecordsPane() {
               }}>
               <View style={st.itemHead}>
                 <View style={[st.ico, s.done && st.icoDone]}>
-                  <Icon name={s.done ? 'check' : KIND_ICON[kind]} size={22} color={s.done ? colors.good : colors.accent} />
+                  <Icon name={s.done ? 'check' : KIND_ICON[kind]} size={22} color={s.done ? colors.good : colors.brand} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={st.name}>{goalText(g)}</Text>
@@ -340,13 +340,13 @@ const st = StyleSheet.create({
   right: { color: colors.text2, fontSize: font.small, flexShrink: 1 },
   item: { paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,122,61,0.16)', alignItems: 'center', justifyContent: 'center' },
+  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   icoDone: { backgroundColor: 'rgba(83,197,86,0.16)' },
   name: { color: colors.text, fontSize: font.body, fontWeight: '700', flexShrink: 1 },
   sub: { color: colors.text2, fontSize: font.small, marginTop: 2 },
   value: { color: colors.text, fontSize: font.body, fontWeight: '800' },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.surface2, overflow: 'hidden', marginTop: space.sm },
-  fill: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
+  fill: { height: '100%', borderRadius: 4, backgroundColor: colors.series },
   rec: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm + 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, minHeight: 48 },
   newTag: { backgroundColor: '#ffb088', borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1 },
   newText: { color: colors.accentInk, fontSize: 11, fontWeight: '800' },

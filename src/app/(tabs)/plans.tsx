@@ -140,7 +140,7 @@ export default function Plans() {
           ).map(([path, icon, title, text]) => (
             <Pressable key={path} accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => go(path)} style={({ pressed }) => [st.choice, pressed && { opacity: 0.85 }]}>
               <View style={st.choiceIcon}>
-                <Icon name={icon} size={22} color={colors.accent} />
+                <Icon name={icon} size={22} color={colors.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.choiceTitle}>{title}</Text>

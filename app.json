@@ -2,7 +2,7 @@
   "expo": {
     "name": "MultiStride",
     "slug": "fitlog",
-    "version": "1.9.4",
+    "version": "1.9.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fitlog",
@@ -22,7 +22,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.kylepdfile.fitlog",
-      "versionCode": 27,
+      "versionCode": 28,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -38,8 +38,8 @@
       "favicon": "./assets/images/favicon.png",
       "name": "MultiStride",
       "shortName": "MultiStride",
-      "themeColor": "#0f1115",
-      "backgroundColor": "#0f1115"
+      "themeColor": "#0e1a2b",
+      "backgroundColor": "#0e1a2b"
     },
     "plugins": [
       "expo-router",
@@ -86,36 +86,36 @@
           "android": {
             "datePicker": {
               "colorAccent": {
-                "light": "#ff7a3d"
+                "light": "#4d94ff"
               },
               "windowBackground": {
-                "light": "#1a1c22"
+                "light": "#16253b"
               },
               "textColorPrimary": {
-                "light": "#efefef"
+                "light": "#f3f6fa"
               },
               "textColorSecondary": {
-                "light": "#9c9ea6"
+                "light": "#a3b3c9"
               }
             },
             "timePicker": {
               "background": {
-                "light": "#1a1c22"
+                "light": "#16253b"
               },
               "headerBackground": {
-                "light": "#ff7a3d"
+                "light": "#20324d"
               },
               "numbersBackgroundColor": {
-                "light": "#23262e"
+                "light": "#20324d"
               },
               "numbersSelectorColor": {
-                "light": "#ff7a3d"
+                "light": "#4d94ff"
               },
               "numbersTextColor": {
-                "light": "#efefef"
+                "light": "#f3f6fa"
               },
               "numbersInnerTextColor": {
-                "light": "#9c9ea6"
+                "light": "#a3b3c9"
               }
             }
           }
@@ -125,7 +125,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#ff7a3d",
+          "color": "#ff6a2b",
           "enableRemoteNotifications": false
         }
       ],
@@ -200,6 +200,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#0f1115"
+    "backgroundColor": "#0e1a2b"
   }
 }

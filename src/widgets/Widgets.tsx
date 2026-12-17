@@ -13,12 +13,14 @@ export const WIDGET_NAMES = ['Today', 'Workout', 'Water', 'NextMeal'] as const;
 export type WidgetName = (typeof WIDGET_NAMES)[number];
 
 const C = {
-  card: 'rgba(17, 19, 24, 0.86)',
+  card: 'rgba(14, 26, 43, 0.88)',
   line: 'rgba(255, 255, 255, 0.1)',
-  ink: '#efefef',
-  ink2: '#a7a9b1',
-  accent: '#ff7a3d',
-  accentInk: '#14100c',
+  ink: '#f3f6fa',
+  ink2: '#a3b3c9',
+  accent: '#f3f6fa',
+  accentInk: '#0e1a2b',
+  brand: '#ff6a2b',
+  meter: '#4d94ff',
   good: '#53c556',
   goodBg: 'rgba(83, 197, 86, 0.16)',
   chip: 'rgba(255, 255, 255, 0.08)',
@@ -45,7 +47,7 @@ function icon(name: keyof typeof ICON, color: string, width = 2) {
 /** A progress ring with an icon in the middle. Green once the goal is reached. */
 function ring(frac: number, name: keyof typeof ICON) {
   const f = Math.max(0, Math.min(1, Number.isFinite(frac) ? frac : 0));
-  const col = f >= 1 ? C.good : C.accent;
+  const col = f >= 1 ? C.good : C.meter;
   const len = 2 * Math.PI * 27;
   const arc = f > 0 ? `<circle cx="32" cy="32" r="27" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(f * len).toFixed(1)} 200" transform="rotate(-90 32 32)"/>` : '';
   const ic = `<g transform="translate(22 22) scale(0.8333)" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</g>`;
@@ -158,7 +160,7 @@ export function WorkoutWidget({ n }: { n: WidgetNumbers }) {
   const big = (text: string) => <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: 20, fontWeight: '700', color: C.ink }} />;
   const header = (text: string) => (
     <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <SvgWidget svg={icon('dumbbell', C.accent)} style={{ width: 16, height: 16, marginRight: 6 }} />
+      <SvgWidget svg={icon('dumbbell', C.brand)} style={{ width: 16, height: 16, marginRight: 6 }} />
       <Small text={text} />
     </FlexWidget>
   );

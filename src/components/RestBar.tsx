@@ -32,7 +32,7 @@ export function RestBar({ bottom }: { bottom: number }) {
         <Text style={st.time}>{done ? t('timer.go') : clock(left)}</Text>
       </View>
       <View style={st.track}>
-        <View style={[st.fill, { width: `${pct}%`, backgroundColor: done ? colors.good : colors.accent }]} />
+        <View style={[st.fill, { width: `${pct}%`, backgroundColor: done ? colors.good : colors.series }]} />
       </View>
       <View style={[st.row, { justifyContent: 'flex-end' }]}>
         <Button small variant="ghost" title="−15s" label={`${t('timer.restLabel')} −15 ${t('common.sec')}`} onPress={() => addRest(-15)} />

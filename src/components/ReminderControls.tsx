@@ -16,7 +16,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
       value={value}
       onValueChange={onChange}
       accessibilityLabel={label}
-      trackColor={{ true: colors.accent, false: colors.line }}
+      trackColor={{ true: colors.series, false: colors.line }}
       thumbColor={Platform.OS === 'ios' ? undefined : value ? colors.text : colors.text2}
       ios_backgroundColor={colors.line}
     />
@@ -35,7 +35,7 @@ export function TimeButton({ value, onChange, label }: { value: number; onChange
         mode="time"
         display="compact"
         themeVariant="dark"
-        accentColor={colors.accent}
+        accentColor={colors.series}
         accessibilityLabel={label}
         onChange={(e, d) => {
           if (e.type === 'set' && d) onChange(d.getHours() * 60 + d.getMinutes());

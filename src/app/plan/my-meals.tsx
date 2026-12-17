@@ -340,7 +340,7 @@ const st = StyleSheet.create({
   addMeal: { flexDirection: 'row', gap: space.xs, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(15,17,21,0.6)' },
   copyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   copyDay: { width: '31%', flexDirection: 'row', gap: 6, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  copyDayOn: { borderColor: colors.accent, backgroundColor: '#3a2416' },
+  copyDayOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 640, height: '94%', backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.lg, paddingTop: space.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.sm },

@@ -53,7 +53,7 @@ function IntervalTab() {
 
   const phase = iv.running ? iv.phases[iv.index] : null;
   const phaseText = !phase ? (iv.finished ? t('timer.finished') : t('timer.ready')) : iv.paused ? t('timer.paused') : phase.kind === 'work' ? t('timer.work') : phase.kind === 'rest' ? t('timer.restLabel') : t('timer.getReady');
-  const phaseColor = phase?.kind === 'work' ? colors.accent : phase?.kind === 'rest' ? colors.series : colors.text2;
+  const phaseColor = phase?.kind === 'work' ? colors.brand : phase?.kind === 'rest' ? colors.series : colors.text2;
 
   const onStart = () => {
     const c = { work: Math.max(5, Math.round(work ?? 40)), rest: Math.max(0, Math.round(rest ?? 0)), rounds: Math.max(1, Math.round(rounds ?? 1)) };

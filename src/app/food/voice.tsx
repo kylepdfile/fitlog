@@ -244,7 +244,7 @@ const st = StyleSheet.create({
     borderRadius: 56,
     borderWidth: 3,
     borderColor: colors.accent,
-    backgroundColor: 'rgba(255,122,61,0.12)',
+    backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: space.sm,

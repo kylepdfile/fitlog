@@ -29,7 +29,7 @@ async function makeChannel() {
     name: i18n.t('workout.restChannel'),
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 500, 200, 500, 200, 500],
-    lightColor: colors.accent,
+    lightColor: colors.brand,
   });
   channelReady = true;
 }
@@ -45,7 +45,7 @@ export async function scheduleRestAlert(endAt: number) {
     await Notifications.dismissNotificationAsync(REST_ALERT_ID).catch(() => {}); // last rest's alert, still in the list
     await Notifications.scheduleNotificationAsync({
       identifier: REST_ALERT_ID,
-      content: { title: i18n.t('workout.restOverTitle'), body: i18n.t('workout.restOverBody'), data: { url: '/workout' }, color: colors.accent },
+      content: { title: i18n.t('workout.restOverTitle'), body: i18n.t('workout.restOverBody'), data: { url: '/workout' }, color: colors.brand },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: secs, channelId: CHANNEL },
     });
   } catch {

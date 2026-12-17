@@ -178,7 +178,7 @@ export function WorkoutFocus({ w, onSave }: { w: Workout; onSave: () => void }) 
   if (!at || !entry || !ex) {
     return (
       <Card style={{ alignItems: 'center' }}>
-        <Icon name="trophy" size={44} color={colors.accent} />
+        <Icon name="trophy" size={44} color={colors.brand} />
         <Txt bold style={{ fontSize: font.title, marginTop: space.sm, textAlign: 'center' }}>
           {t('workout.allDone')}
         </Txt>

@@ -95,7 +95,7 @@ function ChallengeCard({ c, s }: { c: Challenge; s: ChallengeStatus }) {
     <View style={st.item}>
       <View style={st.itemHead}>
         <View style={st.ico}>
-          <Icon name={iconFor(c)} size={22} color={colors.accent} />
+          <Icon name={iconFor(c)} size={22} color={colors.brand} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.name} numberOfLines={2}>
@@ -208,7 +208,7 @@ function Option({ on, onPress, icon, title, hint }: { on: boolean; onPress: () =
     <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress} style={[st.opt, on && st.optOn]}>
       {icon && (
         <View style={st.ico}>
-          <Icon name={icon} size={22} color={colors.accent} />
+          <Icon name={icon} size={22} color={colors.brand} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -380,14 +380,14 @@ const st = StyleSheet.create({
   right: { color: colors.text2, fontSize: font.small },
   item: { paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,122,61,0.16)', alignItems: 'center', justifyContent: 'center' },
+  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: font.body, fontWeight: '700' },
   sub: { color: colors.text2, fontSize: font.small, marginTop: 2 },
   tick: { minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', gap: 4 },
   tickOn: { backgroundColor: 'rgba(83,197,86,0.18)' },
   tickText: { color: colors.accentInk, fontWeight: '800', fontSize: font.small },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.surface2, overflow: 'hidden', marginTop: space.sm, marginBottom: 4 },
-  fill: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
+  fill: { height: '100%', borderRadius: 4, backgroundColor: colors.series },
   boxes: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: space.sm },
   box: { width: 9, height: 9, borderRadius: 2, backgroundColor: colors.surface2 },
   boxOn: { backgroundColor: colors.good },

@@ -22,7 +22,7 @@ async function ensureChannel() {
     name: i18n.t('reminders.channel'),
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 150, 100, 150],
-    lightColor: colors.accent,
+    lightColor: colors.brand,
   });
 }
 
@@ -110,7 +110,7 @@ async function syncOnce() {
     // Using the same id again replaces the old one, so nothing shows twice.
     await Notifications.scheduleNotificationAsync({
       identifier: p.id,
-      content: { title: p.title, body: p.body, data: { url: p.url }, color: colors.accent },
+      content: { title: p.title, body: p.body, data: { url: p.url }, color: colors.brand },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: CHANNEL },
     });
   }
@@ -122,7 +122,7 @@ export async function sendTestReminder(coach: Coach): Promise<boolean> {
   if (!(await askNotificationPermission())) return false;
   const m = pickMessage(coach, 'test', String(Date.now()));
   await Notifications.scheduleNotificationAsync({
-    content: { title: m.title, body: m.body, data: { url: '/reminders' }, color: colors.accent },
+    content: { title: m.title, body: m.body, data: { url: '/reminders' }, color: colors.brand },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL },
   });
   return true;

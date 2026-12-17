@@ -108,7 +108,7 @@ export function WeekRecap() {
       {hi && (
         <View style={st.hi}>
           <View style={st.ico}>
-            <Icon name={hi.icon} size={22} color={colors.accent} />
+            <Icon name={hi.icon} size={22} color={colors.brand} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={st.hiTitle}>{hi.title}</Text>
@@ -130,7 +130,7 @@ const st = StyleSheet.create({
   tileLabel: { color: colors.text2, fontSize: font.small - 1 },
   delta: { color: colors.text2, fontSize: font.small - 1, fontWeight: '700', marginTop: 2 },
   hi: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: radius.lg, padding: space.md, marginTop: space.sm },
-  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,122,61,0.16)', alignItems: 'center', justifyContent: 'center' },
+  ico: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' },
   hiTitle: { color: colors.text, fontWeight: '800', fontSize: font.body },
   hiText: { color: colors.text2, fontSize: font.small, marginTop: 2 },
 });

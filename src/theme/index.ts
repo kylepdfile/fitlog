@@ -1,24 +1,28 @@
 // All of FitLog's colours, sizes and spacing live here, so the whole look can be changed in one place.
 
 export const colors = {
-  bg: '#0f1115', // page background
-  surface: '#1a1c22', // cards (also the chart surface)
-  surface2: '#23262e', // inputs, raised bits
-  line: '#30333c', // hairlines, chart gridlines
-  axis: '#474a54', // chart baseline
-  text: '#efefef',
-  text2: '#9c9ea6',
-  accent: '#ff7a3d', // buttons, active tab
-  accentInk: '#14100c', // text on accent
+  // Navy and white, from the MultiStride logo. Orange (brand) is only for small icons, like the logo's thin line.
+  bg: '#0e1a2b', // page background (the logo's navy)
+  surface: '#16253b', // cards (also the chart surface)
+  surface2: '#20324d', // inputs, raised bits
+  line: '#2c4262', // hairlines, chart gridlines
+  axis: '#3a5072', // chart baseline
+  text: '#f3f6fa',
+  text2: '#a3b3c9',
+  accent: '#f3f6fa', // buttons, active tab, picked things (white)
+  accentInk: '#0e1a2b', // text on accent
+  accentSoft: 'rgba(255,255,255,0.12)', // background of a picked chip or option
+  brand: '#ff6a2b', // the logo's orange: small icons, notifications
+  brandSoft: 'rgba(255,106,43,0.16)', // background tile behind a brand icon
   series: '#338ced', // chart marks (validated against `surface` with the dataviz checker)
   seriesHover: '#5aa4f2',
-  meterTrack: '#23324a',
+  meterTrack: '#24395a',
   good: '#53c556',
   goodInk: '#0b1a0c',
   critical: '#eb6263',
   warn: '#f2b33d', // warnings that aren't dangerous (too little food, low protein)
-  tooltip: '#0b0c0f',
-  glass: 'rgba(17,19,24,0.7)', // see-through cards on top of the background photo
+  tooltip: '#08111e',
+  glass: 'rgba(14,26,43,0.72)', // see-through cards on top of the background photo
   glassLine: 'rgba(255,255,255,0.12)',
   onPhoto: 'rgba(255,255,255,0.86)', // soft text straight on the photo (section titles, dates)
 } as const;

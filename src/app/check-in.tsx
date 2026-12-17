@@ -281,11 +281,11 @@ export default function CheckInScreen() {
             </Txt>
             <View style={{ gap: space.sm, marginBottom: space.md }}>
               <Row>
-                <Icon name="steps" size={20} color={colors.accent} />
+                <Icon name="steps" size={20} color={colors.brand} />
                 <Txt style={{ flex: 1 }}>{t('checkIn.lowestSteps')}</Txt>
               </Row>
               <Row>
-                <Icon name="workout" size={20} color={colors.accent} />
+                <Icon name="workout" size={20} color={colors.brand} />
                 <Txt style={{ flex: 1 }}>{t('checkIn.lowestWorkout')}</Txt>
               </Row>
             </View>
