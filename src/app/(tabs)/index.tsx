@@ -1,4 +1,4 @@
-// TODAY: streak & badges, workout card, water, steps, food and body weight.
+// TODAY: workout card, water, steps, food and body weight.
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,6 @@ import { View } from 'react-native';
 import { Big, Button, Card, CardTitle, Divider, Grow, IconButton, Input, Meter, NumberInput, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
 import { PlanMealsList } from '@/components/PlanMealsList';
 import { StepsCard } from '@/components/StepsCard';
-import { StreakCard } from '@/components/StreakCard';
 import { defaultMeal, MEALS } from '@/food/meals';
 import { deviceLocale } from '@/i18n';
 import { useEnergy, useUnits } from '@/lib/names';
@@ -302,7 +301,6 @@ export default function Today() {
       <Txt style={{ marginBottom: space.md, marginLeft: space.xs, color: colors.onPhoto, ...photoTextShadow }}>
         {date}
       </Txt>
-      <StreakCard />
       <CheckInCard now={now} />
       <WorkoutCard />
       <Row gap={space.md} wrap style={{ alignItems: 'stretch' }}>

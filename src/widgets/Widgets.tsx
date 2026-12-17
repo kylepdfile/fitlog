@@ -131,8 +131,6 @@ export function TodayWidget({ n, info, unit }: { n: WidgetNumbers; info: WidgetI
           </FlexWidget>
         )}
         <Spacer />
-        {n.streak > 0 && <SvgWidget svg={icon('flame', C.accent)} style={{ width: 16, height: 16, marginRight: 4 }} />}
-        {n.streak > 0 && <TextWidget text={t('widget.days', { count: n.streak })} style={{ fontSize: 13, color: C.ink2 }} />}
       </FlexWidget>
       <Spacer />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent' }}>
