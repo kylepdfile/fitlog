@@ -7,7 +7,7 @@ import { ActivityIndicator } from 'react-native';
 
 import { Big, Button, Card, CardTitle, confirm, Field, Grow, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { commonById } from '@/food/common';
-import { checkTypedEnergy, missingMacros } from '@/food/energy';
+import { checkTypedEnergy, missingMacros, type TypedEnergyCheck } from '@/food/energy';
 import { defaultMeal, findFood, isMeal, MEALS } from '@/food/meals';
 import { cachedProduct, forAmount, productByBarcode, rememberProduct, type FoodProduct } from '@/food/openFoodFacts';
 import { deviceLocale } from '@/i18n';
@@ -29,7 +29,11 @@ function packAmount(p: FoodProduct): number | undefined {
   return Number.isFinite(v) && v > 0 && v <= 5000 ? Math.round(v) : undefined;
 }
 
-function Details({ product, startAmount, meal: startMeal }: { product: FoodProduct; startAmount?: number; meal: Meal }) {
+/** Where a food's numbers come from: Open Food Facts (barcode foods), or the official food tables the
+ *  built-in foods are from. Foods typed in by hand or added before have no note. */
+type Source = 'off' | 'tables' | undefined;
+
+function Details({ product, startAmount, meal: startMeal, source }: { product: FoodProduct; startAmount?: number; meal: Meal; source: Source }) {
   const { t } = useTranslation();
   const addFood = useApp(s => s.addFood);
   const [amount, setAmount] = useState<number | undefined>(startAmount ?? product.servingG ?? 100);
@@ -39,13 +43,18 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
   // just as the label shows it); per100 keeps it in kcal.
   const [inUnit, setInUnit] = useState<EnergyUnit>(energy.unit);
   const [energyIn, setEnergyIn] = useState(product.per100.kcal === undefined ? undefined : Math.round(kcalTo(product.per100.kcal, energy.unit)));
+  // Has the energy been typed (or its kJ/kcal switched) here?
+  const [typed, setTyped] = useState(false);
   const setEnergy = (v: number | undefined, u: EnergyUnit) => {
     setEnergyIn(v);
     setInUnit(u);
+    setTyped(true);
     setPer100(p => ({ ...p, kcal: v === undefined ? undefined : toKcal(v, u) }));
   };
-  // Does the energy fit the protein, carbs and fat? (Catches the label's kJ typed as kcal.)
-  const check = checkTypedEnergy(energyIn, inUnit, per100);
+  // Does the typed energy fit the protein, carbs and fat? (Catches the label's kJ typed as kcal.) Only
+  // numbers typed here: built-in foods, earlier foods and database products were checked already, and
+  // drinks with alcohol (which has calories too) would wrongly look like kJ.
+  const check: TypedEnergyCheck = typed ? checkTypedEnergy(energyIn, inUnit, per100) : { kind: 'unknown' };
   const missing = missingMacros(per100);
   const typedText = energyIn === undefined ? '' : `${fmtInt(energyIn, deviceLocale())} ${inUnit}`;
   const [meal, setMeal] = useState<Meal>(startMeal);
@@ -174,9 +183,11 @@ function Details({ product, startAmount, meal: startMeal }: { product: FoodProdu
             {t('food.missing', { count: missing.length, list: missing.map(m => t(`food.macroNames.${m}`)).join(', ') })}
           </Txt>
         )}
-        <Txt muted small>
-          {t('food.sourceNote')}
-        </Txt>
+        {source && (
+          <Txt muted small>
+            {t(source === 'off' ? 'food.sourceNote' : 'food.tablesNote')}
+          </Txt>
+        )}
       </Card>
     </>
   );
@@ -198,7 +209,10 @@ export default function FoodProductScreen() {
     }
     if (params.common) {
       const f = commonById(params.common);
-      if (f) return { state: 'ready', product: { code: '', name: f.name, unit: f.unit, per100: { kcal: f.kcal, protein: f.protein }, servingG: f.g, quantity: t('food.onePortion', { portion: f.portion }) } };
+      if (f) {
+        const per100 = { kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat };
+        return { state: 'ready', product: { code: '', name: f.name, unit: f.unit, per100, servingG: f.g, quantity: t('food.onePortion', { portion: f.portion }) } };
+      }
       return { state: 'notFound' };
     }
     const cached = params.code ? cachedProduct(params.code) : undefined;
@@ -251,7 +265,9 @@ export default function FoodProductScreen() {
           />
         </Card>
       )}
-      {load.state === 'ready' && <Details product={load.product} startAmount={load.amount} meal={meal} />}
+      {load.state === 'ready' && (
+        <Details product={load.product} startAmount={load.amount} meal={meal} source={params.common ? 'tables' : load.product.code ? 'off' : undefined} />
+      )}
     </Screen>
   );
 }

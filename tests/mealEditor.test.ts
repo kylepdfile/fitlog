@@ -100,6 +100,20 @@ test('the numbers shown are the numbers "I ate it" adds, for everyday and own fo
   assert.equal(itemInfo(m.items[3]).unit, 'g');
 });
 
+test('one of the more foods (found by searching) works in a meal like an everyday food', () => {
+  // Plans keep foods by id, so this id (Latte, from USDA FoodData Central) must never change.
+  const latte = newItem('f92101900')!;
+  assert.deepEqual(latte, { food: 'f92101900', g: 355 });
+  assert.equal(itemAmount(latte), '355 ml');
+  assert.equal(stepItem(latte, 1).g, 375);
+  const m = withTotals({ idea: 'eggToast', slot: 'breakfast', kcal: 0, protein: 0, custom: true, items: [latte, { food: 'egg', g: 100 }] });
+  const foods = mealToFoods(m, 'x');
+  assert.deepEqual([foods[0].name, foods[0].amount, foods[0].unit], ['Latte', 355, 'ml']);
+  assert.equal(foods.reduce((s, f) => s + f.kcal, 0), m.kcal, 'the plan shows exactly what the diary will count');
+  const n = itemInfo(latte).nums;
+  assert.ok(n.carbs > 0 && n.fat > 0, 'carbs and fat are counted too');
+});
+
 test('warnings: too much, too little, low protein, very big or small meals', () => {
   const plan = buildMealPlan(A, 2150);
   const day = plan.days[0];

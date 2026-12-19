@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 import { checkedKcal, checkTypedEnergy, missingMacros } from '@/food/energy';
 import { toProduct } from '@/food/offProduct';
-import { COMMON_FOODS, commonById, commonMatches, commonToFood, suggestFor } from '@/food/common';
+import { COMMON_FOODS, commonById, commonMatches, commonToFood, findFoods, MORE_FOODS, suggestFor } from '@/food/common';
+import { understand } from '@/food/understand';
 import { kcalTo, KJ_PER_KCAL, toKcal } from '@/lib/util';
 
 test('every built-in food has believable numbers', () => {
@@ -180,4 +181,70 @@ test('southern African foods are suggested only there; everyone can still search
   assert.equal(suggestFor(commonById('egg')!, 'US'), true);
   assert.ok(COMMON_FOODS.filter(f => commonMatches(f, 'pap')).some(f => f.id === 'pap'));
   assert.equal(commonById('energy-drink'), undefined); // too vague to be useful: scan the can instead
+});
+
+test('the more foods (USDA FoodData Central) have believable numbers that add up', () => {
+  assert.ok(MORE_FOODS.length > 1000);
+  const ids = new Set(COMMON_FOODS.map(f => f.id));
+  const names = new Set(COMMON_FOODS.map(f => f.name.toLowerCase()));
+  for (const f of MORE_FOODS) {
+    // Meal plans keep foods by id, and the search lists them by name: both must be one food only.
+    assert.ok(!ids.has(f.id), `two foods called ${f.id}`);
+    ids.add(f.id);
+    assert.ok(!names.has(f.name.toLowerCase()), `two foods named "${f.name}"`);
+    names.add(f.name.toLowerCase());
+    assert.ok(f.g > 0 && f.g <= 500, `${f.name}: portion ${f.g}`);
+    assert.match(f.portion, /^[\d½¼¾⅓⅔]/, `${f.name}: the portion "${f.portion}" doesn't say how much`);
+    assert.ok(f.unit === 'g' || f.unit === 'ml', `${f.name}: unit ${f.unit}`);
+    assert.ok(f.kcal >= 0 && f.kcal <= 900, `${f.name}: ${f.kcal} kcal per 100`);
+    assert.ok(f.protein >= 0 && f.carbs >= 0 && f.fat >= 0, `${f.name}: less than nothing`);
+    assert.ok(f.protein + f.carbs + f.fat <= 101, `${f.name}: more than 100 g of nutrients in 100`);
+    assert.ok(f.protein * 4 <= f.kcal + 5, `${f.name}: protein (${f.protein} g) is more energy than the food (${f.kcal} kcal)`);
+    // 4 kcal per gram of protein and carbs, 9 per gram of fat, 7 per gram of alcohol.
+    const sum = f.protein * 4 + f.carbs * 4 + f.fat * 9 + (f.alcohol ?? 0) * 7;
+    assert.ok(Math.abs(sum - f.kcal) <= Math.max(10, f.kcal * 0.15), `${f.name}: ${sum.toFixed(0)} kcal from nutrients vs ${f.kcal}`);
+    // Only found by searching: never suggested for a meal.
+    assert.equal(f.when, '', `${f.name} is suggested`);
+  }
+  // No foods too vague to be right: a generic energy drink (a cocktail made with one is fine), alcohol-free
+  // beer or wine, sugar-free sweets or chocolate. They differ a lot from brand to brand: scan the label.
+  assert.ok(!MORE_FOODS.some(f => /^energy drinks?\b|alcohol-free (beer|wine)|sugar.?free/i.test(f.name)));
+});
+
+test('searching finds the right food first, however it is said', () => {
+  const first = (q: string) => findFoods(q)[0]?.id;
+  assert.equal(first('chicken thigh'), 'thigh');
+  assert.ok(findFoods('chicken thigh').some(f => f.id === 's5096'), 'raw skinless thigh, from the more foods');
+  assert.equal(first('thigh chicken'), 'thigh', 'words in any order');
+  assert.equal(first('eggs'), 'egg', 'plurals');
+  assert.equal(first('strawberries'), 'strawberries');
+  // The same food has other names around the world.
+  assert.equal(first('ground beef'), 'mince');
+  assert.equal(first('courgette'), 'zucchini');
+  assert.equal(first('zucchini'), 'zucchini');
+  // A latte is mostly milk: it's its own food, not "coffee with milk".
+  assert.equal(findFoods('latte')[0].name, 'Latte');
+  assert.equal(findFoods('cappuccino')[0].name, 'Cappuccino');
+  assert.equal(findFoods('eclair')[0].name, 'Éclair', 'accents are not needed');
+  assert.equal(findFoods('pina colada')[0].name, 'Piña colada');
+  assert.deepEqual(findFoods('x'), [], 'one letter is too little to search for');
+  // The everyday foods come first, then the more foods (short names first).
+  const chicken = findFoods('chicken', 60).map(f => COMMON_FOODS.includes(f));
+  const more = chicken.indexOf(false);
+  assert.ok(chicken[0] && more > 0 && !chicken.slice(more).includes(true));
+  assert.ok(findFoods('chicken', 60, false).every(f => MORE_FOODS.includes(f)), 'only the more foods when asked');
+  assert.equal(commonById('s5096')?.name, 'Chicken thigh, raw (skinless)');
+});
+
+test('"say what you ate" knows the more foods too, and the everyday foods still win', () => {
+  const said = understand('a latte, a cheeseburger and two egg whites', [], []);
+  assert.deepEqual(
+    said.found.map(f => [f.name, f.count]),
+    [['Latte', 1], ['Cheeseburger', 1], ['Egg white', 2]],
+  );
+  assert.deepEqual(said.notFound, []);
+  const latte = said.found[0];
+  assert.equal(latte.kcal, commonToFood(findFoods('latte')[0]).kcal);
+  const eggs = understand('two eggs and a slice of toast', [], []);
+  assert.deepEqual(eggs.found.map(f => f.key.split('#')[0]), ['common:egg', 'common:toast']);
 });

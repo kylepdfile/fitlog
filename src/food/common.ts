@@ -4,7 +4,9 @@
 // typical label values; people can always change the amount or numbers before adding.
 // Foods only eaten in southern Africa (pap, biltong...) are marked `local`: everyone can search
 // for them, but they are only suggested to people there.
+// Over a thousand more foods (more.ts, also from USDA) only show up when searched for by name.
 import type { FoodItem, Meal, Per100 } from '@/store/types';
+import { MORE_ROWS } from './more';
 
 export interface CommonFood {
   id: string;
@@ -19,6 +21,7 @@ export interface CommonFood {
   when: string; // good for: b = breakfast, l = lunch, d = dinner, s = snack
   words: string[]; // what people call it (used to understand speech), most specific first
   local?: boolean; // a southern African food: only suggested to people there
+  alcohol?: number; // g of alcohol per 100 (drinks): part of the kcal, 7 kcal per g
 }
 
 /** Foods mostly eaten in southern Africa. */
@@ -52,7 +55,7 @@ const ROWS: Row[] = [
   ['honey', 'Honey', '1 teaspoon', 7, 304, 0.3, 82, 0, 'b', 'honey'],
   ['cheese', 'Cheese', '1 slice', 20, 402, 25, 1.3, 33, 'bls', 'cheddar|cheese'],
   ['bacon', 'Bacon', '2 rashers', 32, 541, 37, 1.4, 42, 'b', 'bacon'],
-  ['coffee', 'Coffee with milk', '1 cup', 250, 16, 0.8, 1.6, 0.7, 'bs', 'cappuccino|latte|coffee', 'ml'],
+  ['coffee', 'Coffee with milk', '1 cup', 250, 16, 0.8, 1.6, 0.7, 'bs', 'coffee with milk|white coffee|coffee', 'ml'],
   ['tea', 'Tea with milk', '1 cup', 250, 12, 0.5, 1.3, 0.5, 'bs', 'rooibos|tea', 'ml'],
   ['sugar', 'Sugar', '1 teaspoon', 4, 387, 0, 100, 0, 'b', 'sugar'],
   ['juice', 'Orange juice', '1 glass', 250, 45, 0.7, 10.4, 0.2, 'b', 'orange juice|juice', 'ml'],
@@ -88,7 +91,7 @@ const ROWS: Row[] = [
   // Lunch & dinner
   ['chicken-breast', 'Chicken breast', '100 g cooked', 100, 165, 31, 0, 3.6, 'ld', 'chicken breast|chicken fillet'],
   ['chicken', 'Chicken (roast or grilled)', '1 piece', 120, 229, 25, 0, 15, 'ld', 'braai chicken|roast chicken|chicken piece|chicken quarter|chicken'],
-  ['polony', 'Polony', '2 slices', 40, 230, 11, 8, 17, 'ls', 'polony|bologna'],
+  ['polony', 'Polony', '2 slices', 40, 230, 11, 8, 17, 'ls', 'polony'],
   ['mince', 'Beef mince', '100 g cooked', 100, 250, 26, 0, 17, 'ld', 'beef mince|ground beef|mince'],
   ['steak', 'Steak', '1 steak', 200, 210, 28, 0, 10, 'd', 'rump steak|beef steak|steak'],
   ['boerewors', 'Boerewors', '1 piece', 100, 280, 15, 3, 23, 'ld', 'boerewors|wors'],
@@ -280,7 +283,7 @@ const ROWS: Row[] = [
   ['ketchup', 'Ketchup (tomato sauce)', '1 tablespoon', 17, 101, 1, 27.4, 0.1, 'ld', 'tomato sauce|ketchup'],
   ['bbq-sauce', 'Barbecue sauce', '1 tablespoon', 17, 172, 0.8, 40.8, 0.6, 'ld', 'barbecue sauce|bbq sauce'],
   ['soy-sauce', 'Soy sauce', '1 tablespoon', 16, 53, 8.1, 4.9, 0.6, 'ld', 'soy sauce'],
-  ['ranch', 'Creamy salad dressing', '1 tablespoon', 15, 430, 1.3, 5.9, 44.5, 'ld', 'ranch dressing|creamy dressing|caesar dressing|ranch'],
+  ['ranch', 'Creamy salad dressing', '1 tablespoon', 15, 430, 1.3, 5.9, 44.5, 'ld', 'ranch dressing|creamy dressing|ranch'],
   ['vinaigrette', 'Vinaigrette dressing', '1 tablespoon', 15, 240, 0.4, 12.1, 21.1, 'ld', 'vinaigrette|italian dressing|salad dressing'],
   ['pesto', 'Pesto', '1 tablespoon', 16, 426, 5, 6.1, 42.4, 'ld', 'pesto'],
   ['gravy', 'Gravy', '¼ cup', 60, 53, 3.8, 4.8, 2.4, 'ld', 'gravy'],
@@ -333,7 +336,7 @@ const ROWS: Row[] = [
   ['almond-butter', 'Almond butter', '1 tablespoon', 16, 614, 21, 18.8, 55.5, 'bs', 'almond butter'],
   ['jerky', 'Beef jerky', '1 small bag (30 g)', 30, 410, 33.2, 11, 25.6, 's', 'beef jerky|jerky'],
   ['pretzels', 'Pretzels', '1 handful', 30, 384, 10, 80.4, 2.9, 's', 'pretzels|pretzel'],
-  ['tortilla-chips', 'Tortilla chips', '1 handful', 28, 472, 7.1, 67.8, 20.7, 's', 'tortilla chips|corn chips|doritos'],
+  ['tortilla-chips', 'Tortilla chips', '1 handful', 28, 472, 7.1, 67.8, 20.7, 's', 'tortilla chips|doritos'],
   ['rice-cakes', 'Rice cakes', '2 cakes', 18, 387, 8.2, 81.5, 2.8, 's', 'rice cakes|rice cake'],
   ['crackers', 'Crackers', '3 crackers', 25, 455, 7.3, 70.7, 16.4, 's', 'provita|crackers|cracker'],
   ['dark-chocolate', 'Dark chocolate', '1 row (20 g)', 20, 598, 7.8, 45.9, 42.6, 's', 'dark chocolate'],
@@ -374,10 +377,144 @@ export const COMMON_FOODS: CommonFood[] = ROWS.map(([id, name, portion, g, kcal,
   ...(LOCAL.has(id) ? { local: true } : {}),
 }));
 
-export const commonById = (id: string) => COMMON_FOODS.find(f => f.id === id);
+/** Over a thousand more foods (dishes, drinks, raw meat and fish, dry grains...) that only show up when
+ *  searched for by name. Never suggested: they have no meals they're good for. */
+export const MORE_FOODS: CommonFood[] = MORE_ROWS.map(([id, name, portion, g, kcal, protein, carbs, fat, unit, alcohol]) => ({
+  id,
+  name,
+  portion,
+  g,
+  unit: unit ?? 'g',
+  kcal,
+  protein,
+  carbs,
+  fat,
+  when: '',
+  words: [],
+  ...(alcohol ? { alcohol } : {}),
+}));
+
+const BY_ID = new Map([...COMMON_FOODS, ...MORE_FOODS].map(f => [f.id, f]));
+/** A built-in food: one of the everyday foods or the more foods. */
+export const commonById = (id: string) => BY_ID.get(id);
 
 /** Does this everyday food match what was typed (its name, or what people call it, e.g. "drumstick", "wors")? `term` is lower case. */
 export const commonMatches = (f: CommonFood, term: string) => f.name.toLowerCase().includes(term) || f.words.some(w => w.includes(term));
+
+/** Lower case, no accents or punctuation: "Crêpe, plain" -> "crepe plain". */
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9%]+/g, ' ')
+    .trim();
+
+// Different words for the same food around the world: searching one finds the others.
+const SAME = [
+  ['mince', 'ground', 'minced'],
+  ['courgette', 'zucchini', 'baby marrow'],
+  ['aubergine', 'eggplant', 'brinjal'],
+  ['coriander', 'cilantro', 'dhania'],
+  ['prawn', 'shrimp'],
+  ['crisps', 'chips'],
+  ['chips', 'fries'],
+  ['biscuit', 'cookie'],
+  ['sweets', 'candy'],
+  ['yoghurt', 'yogurt'],
+  ['rocket', 'arugula'],
+  ['spring onion', 'green onion', 'scallion'],
+  ['beetroot', 'beet'],
+  ['capsicum', 'bell pepper', 'sweet pepper'],
+  ['maize', 'corn', 'mealie', 'mielie'],
+  ['naartjie', 'mandarin', 'tangerine', 'clementine'],
+  ['chilli', 'chili'],
+  ['soft drink', 'soda', 'fizzy drink', 'cooldrink', 'cool drink'],
+  ['sosatie', 'kebab', 'skewer'],
+  ['shawarma', 'gyro', 'doner'],
+  ['marmite', 'vegemite', 'bovril', 'yeast extract'],
+  ['rooibos', 'herbal tea'],
+  ['candy floss', 'cotton candy'],
+  ['ice lolly', 'popsicle', 'ice pop'],
+  ['mangetout', 'snow peas', 'mange tout'],
+  ['chickpea', 'garbanzo'],
+  ['swede', 'rutabaga'],
+  ['icing sugar', 'powdered sugar'],
+  ['cornflour', 'cornstarch'],
+  ['double cream', 'heavy cream'],
+  ['fillet', 'tenderloin'],
+].map(g => g.map(plain));
+
+/** What was typed, plus the same words said other ways ("courgette" also looks for "zucchini"). */
+function sayings(q: string): string[] {
+  const out = [q];
+  for (const group of SAME) {
+    for (const w of group) {
+      const at = new RegExp(`(^| )${w}( |$)`);
+      if (!at.test(q)) continue;
+      for (const other of group) if (other !== w) for (const s of [...out]) out.push(s.replace(at, `$1${other}$2`));
+      break;
+    }
+    if (out.length > 16) break;
+  }
+  return [...new Set(out)];
+}
+
+/** Does a typed word match a word of the name? "chick" matches "chicken"; "eggs" matches "egg"; "berries" matches "berry". */
+const wordMatch = (t: string, w: string) => w.startsWith(t) || (t.startsWith(w) && /^(s|es)$/.test(t.slice(w.length))) || (t.endsWith('ies') && t.slice(0, -3) + 'y' === w);
+
+const searchText = new Map<string, { name: string; words: string[]; all: string[] }>();
+function textOf(f: CommonFood) {
+  let t = searchText.get(f.id);
+  if (!t) {
+    const name = plain(f.name);
+    const words = f.words.map(plain);
+    t = { name, words, all: [...new Set([...name.split(' '), ...words.join(' ').split(' ')])].filter(Boolean) };
+    searchText.set(f.id, t);
+  }
+  return t;
+}
+
+/** How well a food matches one way of saying the search (lower is better; undefined: no match). */
+function score(f: CommonFood, q: string): number | undefined {
+  const t = textOf(f);
+  if (t.name.startsWith(q)) return 0;
+  if (t.name.includes(' ' + q)) return 1;
+  if (t.words.some(w => w.startsWith(q))) return 2;
+  if (t.name.includes(q) || t.words.some(w => w.includes(q))) return 3;
+  // Every typed word somewhere in the name or what it's called, in any order: "thigh chicken".
+  const typed = q.split(' ');
+  if (typed.every(tw => t.all.some(w => wordMatch(tw, w)))) return 4;
+  return undefined;
+}
+
+/**
+ * Built-in foods for a search, best first: the everyday foods (at most 12), then the more foods. Within
+ * each: names that start with what was typed, then names with it at the start of a word, then other
+ * names for the food, then all the typed words in any order. Everyday foods keep their own order;
+ * of the more foods, shorter names first ("Latte" before "Latte, skim milk").
+ * `everyday: false` gives only the more foods.
+ */
+export function findFoods(query: string, limit = 30, everyday = true): CommonFood[] {
+  const q = plain(query);
+  if (q.length < 2) return [];
+  const ways = sayings(q);
+  const ranked = (list: CommonFood[], shortFirst: boolean) =>
+    list
+      .map((f, i) => {
+        let best: number | undefined;
+        for (const w of ways) {
+          const s = score(f, w);
+          if (s !== undefined && (best === undefined || s < best)) best = s;
+        }
+        return { f, i, s: best };
+      })
+      .filter((x): x is { f: CommonFood; i: number; s: number } => x.s !== undefined)
+      .sort((a, b) => a.s - b.s || (shortFirst ? a.f.name.length - b.f.name.length : 0) || a.i - b.i)
+      .map(x => x.f);
+  const first = everyday ? ranked(COMMON_FOODS, false).slice(0, 12) : [];
+  return [...first, ...ranked(MORE_FOODS, true)].slice(0, limit);
+}
 
 const MEAL_LETTER: Record<Meal, string> = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };
 export const goodFor = (f: CommonFood, meal: Meal) => f.when.includes(MEAL_LETTER[meal]);

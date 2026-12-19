@@ -1,8 +1,8 @@
 // Turns a sentence like "two eggs, a slice of toast and a banana" into foods to log.
 // Works fully on the phone: it looks for the person's own foods first, then foods they've
-// logged before, then FitLog's built-in everyday foods.
+// logged before, then FitLog's built-in everyday foods, then the many more built-in foods.
 import type { FoodItem, MyFood } from '@/store/types';
-import { COMMON_FOODS, commonToFood } from './common';
+import { COMMON_FOODS, commonToFood, MORE_FOODS, type CommonFood } from './common';
 
 export type Found = Omit<FoodItem, 'id' | 'time' | 'meal'> & { key: string; said: string; portion: string; count: number };
 
@@ -59,17 +59,23 @@ function candidates(myFoods: MyFood[], recent: FoodItem[]): Candidate[] {
       },
     });
   }
-  for (const f of COMMON_FOODS) {
-    for (const w of f.words) {
-      list.push({
-        key: 'common:' + f.id,
-        phrase: w,
-        make: (count, grams) => {
-          const n = grams ? grams / f.g : count;
-          return { ...commonToFood(f, n), portion: grams ? `${grams} ${f.unit}` : f.portion };
-        },
-      });
-    }
+  const builtIn = (f: CommonFood, phrase: string) =>
+    list.push({
+      key: 'common:' + f.id,
+      phrase,
+      make: (count, grams) => {
+        const n = grams ? grams / f.g : count;
+        return { ...commonToFood(f, n), portion: grams ? `${grams} ${f.unit}` : f.portion };
+      },
+    });
+  for (const f of COMMON_FOODS) for (const w of f.words) builtIn(f, w);
+  // The many more foods, by their name when it's a plain one ("latte", "cheeseburger", "egg white";
+  // not "Milk, 1% fat"). The everyday foods above win when both have the same name.
+  for (const f of MORE_FOODS) {
+    const name = f.name.replace(/\s*\(.*?\)/g, '');
+    if (/[,/]| or /.test(name)) continue;
+    const phrase = clean(name);
+    if (phrase.length >= 3) builtIn(f, phrase);
   }
   return list;
 }

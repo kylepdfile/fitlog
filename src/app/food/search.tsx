@@ -6,7 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { FoodRow } from '@/components/FoodRow';
 import { Button, Card, CardTitle, confirm, Empty, IconButton, Input, Row, Screen, Segmented, toast, Txt } from '@/components/ui';
-import { COMMON_FOODS, commonMatches, commonToFood, goodFor, suggestFor, type CommonFood } from '@/food/common';
+import { COMMON_FOODS, commonToFood, findFoods, goodFor, suggestFor, type CommonFood } from '@/food/common';
 import { deviceRegion } from '@/food/region';
 import { defaultMeal, isMeal, MEALS, recentFoods } from '@/food/meals';
 import { rememberProduct, searchFoods, type FoodProduct } from '@/food/openFoodFacts';
@@ -19,19 +19,6 @@ import { colors, space } from '@/theme';
 
 type Tab = 'ideas' | 'meals' | 'foods';
 const isTab = (v: unknown): v is Tab => v === 'ideas' || v === 'meals' || v === 'foods';
-
-/** Everyday foods whose name (or what people call them) contains the typed words. */
-function matchCommon(q: string): CommonFood[] {
-  const w = q.trim().toLowerCase();
-  if (w.length < 2) return [];
-  // Best matches first: names that start with the word, then names that have it, then other names for the food.
-  const rank = (f: CommonFood) => (f.name.toLowerCase().startsWith(w) ? 0 : f.name.toLowerCase().includes(w) ? 1 : 2);
-  return COMMON_FOODS.filter(f => commonMatches(f, w))
-    .map((f, i) => ({ f, i, r: rank(f) }))
-    .sort((x, y) => x.r - y.r || x.i - y.i)
-    .slice(0, 12)
-    .map(x => x.f);
-}
 
 export default function FoodSearch() {
   const { t } = useTranslation();
@@ -64,7 +51,8 @@ export default function FoodSearch() {
   }, [recent, meal]);
 
   const typed = query.trim();
-  const localCommon = useMemo(() => matchCommon(typed), [typed]);
+  // Built-in foods for what's typed: the everyday ones first, then the many more (all work offline).
+  const localCommon = useMemo(() => findFoods(typed), [typed]);
   const localMine = useMemo(() => (typed.length < 2 ? [] : myFoods.filter(f => f.name.toLowerCase().includes(typed.toLowerCase()))), [typed, myFoods]);
 
   const search = async (q = query) => {
@@ -204,9 +192,12 @@ export default function FoodSearch() {
               )}
             </Card>
           )}
-          <Txt muted small style={{ marginTop: space.sm }}>
-            {t('food.sourceNote')}
-          </Txt>
+          {/* Credits the database results (the built-in foods above are from official food tables). */}
+          {results !== null && (
+            <Txt muted small style={{ marginTop: space.sm }}>
+              {t('food.sourceNote')}
+            </Txt>
+          )}
         </>
       ) : (
         <>

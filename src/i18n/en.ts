@@ -961,6 +961,7 @@ const en = {
     perHundred: 'per 100 {{unit}}',
     noCalories: 'no calories listed',
     sourceNote: 'Food data from Open Food Facts, a free database filled in by volunteers. Check the label if something looks wrong.',
+    tablesNote: 'Food data from official food tables (mostly USDA FoodData Central). Your recipe or brand may differ a little.',
     amount: 'Amount ({{unit}})',
     oneServing: '1 serving ({{amount}} {{unit}})',
     hundred: '100 {{unit}}',

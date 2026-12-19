@@ -1,10 +1,11 @@
 // Search every food to put in a meal: the everyday foods (with groups like Breakfast or Snacks), plus
-// your own foods and foods you scanned or searched before. Used by the meal editor and "Make my own meals".
-import { useMemo, useState } from 'react';
+// your own foods and foods you scanned or searched before, and (when you type) the many more built-in
+// foods. Used by the meal editor and "Make my own meals".
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { COMMON_FOODS, commonMatches, goodFor } from '@/food/common';
+import { COMMON_FOODS, commonMatches, findFoods, goodFor, type CommonFood } from '@/food/common';
 import { useEnergy } from '@/lib/names';
 import { itemInfo, newItem } from '@/plan/mealPlan';
 import type { MealItem } from '@/store/types';
@@ -50,15 +51,21 @@ export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
     return out;
   }, [myFoods, days, energy]);
 
+  // A built-in food as a choice: one normal portion.
+  const choice = useCallback(
+    (f: CommonFood): FoodChoice => {
+      const item = newItem(f.id)!;
+      const n = itemInfo(item).nums;
+      return { key: f.id, name: f.name, sub: `${f.portion} · ${energy.fmt(n.kcal)} · ${t('mealEdit.proteinG', { g: Math.round(n.protein * 10) / 10 })}`, item };
+    },
+    [energy, t],
+  );
+
   const choices = useMemo<FoodChoice[]>(() => {
     const term = q.trim().toLowerCase();
     const everyday = COMMON_FOODS.filter(f =>
       group === 'all' ? true : group === 'b' ? goodFor(f, 'breakfast') : group === 'l' ? goodFor(f, 'lunch') || goodFor(f, 'dinner') : group === 's' ? goodFor(f, 'snack') : false,
-    ).map(f => {
-      const item = newItem(f.id)!;
-      const n = itemInfo(item).nums;
-      return { key: f.id, name: f.name, sub: `${f.portion} · ${energy.fmt(n.kcal)} · ${t('mealEdit.proteinG', { g: Math.round(n.protein * 10) / 10 })}`, item };
-    });
+    ).map(choice);
     const list = group === 'mine' ? mine : group === 'all' ? [...everyday, ...mine] : everyday;
     if (!term) return list;
     // Everyday foods also match what people call them ("drumstick" finds Chicken drumstick, "wors" finds Boerewors).
@@ -66,8 +73,13 @@ export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
     const hits = list.filter(c => called.has(c.key) || c.name.toLowerCase().includes(term));
     // Names that start with what was typed first ("beef" shows Beef mince before Corned beef).
     const starts = (c: FoodChoice) => (c.name.toLowerCase().startsWith(term) ? 0 : 1);
-    return hits.map((c, i) => ({ c, i })).sort((a, b) => starts(a.c) - starts(b.c) || a.i - b.i).map(x => x.c);
-  }, [q, group, mine, energy, t]);
+    const sorted = hits.map((c, i) => ({ c, i })).sort((a, b) => starts(a.c) - starts(b.c) || a.i - b.i).map(x => x.c);
+    if (group !== 'all') return sorted;
+    // Then the many more built-in foods (raw chicken thighs, a latte, a cheeseburger...), unless one of
+    // them was already logged before and is in the list.
+    const have = new Set(sorted.map(c => c.name.toLowerCase()));
+    return [...sorted, ...findFoods(term, 40, false).filter(f => !have.has(f.name.toLowerCase())).map(choice)];
+  }, [q, group, mine, choice]);
 
   return (
     <>
