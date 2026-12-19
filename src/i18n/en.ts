@@ -360,7 +360,7 @@ const en = {
     cardioWord: { Walking: 'walk', Running: 'run', Treadmill: 'treadmill', 'Stationary bike': 'bike', 'Rowing machine': 'rowing', Elliptical: 'cross-trainer', 'Jump rope': 'skipping' } as Record<string, string>,
     foodsQ: 'Which foods do you like?',
     foodsSub: 'Tick the ones you enjoy. Your meals will only use these.',
-    foods: { chicken: 'Chicken', beef: 'Beef', fish: 'Fish', eggs: 'Eggs', rice: 'Rice', pap: 'Pap and mielies', potatoes: 'Potatoes', bread: 'Bread', pasta: 'Pasta', beans: 'Beans and lentils', veg: 'Vegetables', salad: 'Salad', fruit: 'Fruit', dairy: 'Milk and yoghurt', cheese: 'Cheese', nuts: 'Nuts and peanut butter', oats: 'Oats', avocado: 'Avocado' },
+    foods: { chicken: 'Chicken', beef: 'Beef', fish: 'Fish', eggs: 'Eggs', rice: 'Rice', pap: 'Pap and mielies', potatoes: 'Potatoes', bread: 'Bread', pasta: 'Pasta', beans: 'Beans and lentils', veg: 'Vegetables', salad: 'Salad', fruit: 'Fruit', dairy: 'Milk and yoghurt', cheese: 'Cheese', nuts: 'Nuts and peanut butter', oats: 'Oats', avocado: 'Avocado', shake: 'Protein shakes' },
     pickFoods: 'Tick at least 3 foods you like.',
     mealsQ: 'Which meals sound good?',
     mealsSub: "Tick a few. We'll make healthy versions that fit your goal.",
@@ -394,6 +394,7 @@ const en = {
       chickenPotato: 'Roast chicken and potatoes', lentilCurry: 'Lentil curry with rice', omelette: 'Vegetable omelette', yoghurtFruit: 'Yoghurt and fruit',
       apple: 'An apple', banana: 'A banana', peanuts: 'Peanuts', boiledEggs: 'Two boiled eggs', biltong: 'Biltong', jerky: 'Beef jerky', cheeseApple: 'Cheese and an apple',
       fruitBowl: 'Fruit bowl', oatsPlain: 'Oats porridge', scrambledEggs: 'Scrambled eggs', eggFriedRice: 'Egg fried rice', chickenPasta: 'Chicken pasta', tunaPasta: 'Tuna pasta', papEggs: 'Pap and eggs', nutsBanana: 'Peanuts and a banana', cheeseToast: 'Cheese on toast', avoSnack: 'Avocado on a slice of toast',
+      shakeBreakfast: 'Breakfast protein shake', shakeMilk: 'Protein shake with milk', shakeWater: 'Protein shake with water',
     } as Record<string, string>,
   },
   progress: {

@@ -19,6 +19,8 @@ interface Idea {
   like?: MealLike; // the "which meals sound good?" tick it belongs to
   grow?: boolean; // a snack that can be a double portion for big eaters (its name has no count)
   elsewhere?: boolean; // only outside southern Africa (there they get the local version, e.g. biltong instead of jerky)
+  optIn?: boolean; // only ever when everything in `needs` was ticked, even for very picky eaters (protein shakes)
+  notWith?: [like: FoodLike, food: string]; // left out when they like this and can have this food (the water shake when milk is an option)
 }
 
 // prettier-ignore
@@ -33,6 +35,8 @@ const IDEAS: Idea[] = [
   { id: 'oatsPlain', slots: ['b'], photo: 'oats', needs: ['oats'], parts: [['oats', 1], ['milk', 0.5, 'dairy'], ['peanut-butter', 1, 'nuts'], ['banana', 1, 'fruit']] },
   { id: 'scrambledEggs', slots: ['b'], photo: 'eggs', needs: ['eggs'], parts: [['egg', 3], ['brown-bread', 2, 'bread'], ['tomato', 1, 'veg']] },
   { id: 'softPap', slots: ['b'], photo: 'mielies', needs: ['pap'], parts: [['pap', 1], ['milk', 0.5, 'dairy'], ['banana', 1, 'fruit']] },
+  // Blended: a scoop of protein powder, a banana, dry oats, milk (or water) and peanut butter. s8120 = rolled oats, uncooked.
+  { id: 'shakeBreakfast', slots: ['b'], photo: 'shake', needs: ['shake', 'fruit'], optIn: true, parts: [['shake', 1], ['banana', 1], ['s8120', 1, 'oats'], ['milk', 1, 'dairy'], ['peanut-butter', 1, 'nuts']] },
   // Lunch (and some dinners)
   { id: 'chickenWrap', slots: ['l'], photo: 'wrap', needs: ['chicken'], like: 'wrap', parts: [['wrap', 1], ['salad', 1, 'salad']] },
   { id: 'chickenSandwich', slots: ['l'], photo: 'sandwich', needs: ['bread', 'chicken'], like: 'sandwich', parts: [['brown-bread', 2], ['chicken-breast', 0.7], ['tomato', 0.5, 'veg']] },
@@ -74,6 +78,9 @@ const IDEAS: Idea[] = [
   { id: 'cheeseToast', slots: ['s'], photo: 'cheese', needs: ['cheese', 'bread'], parts: [['brown-bread', 1], ['cheese', 1]] },
   { id: 'avoSnack', slots: ['s'], photo: 'avocado', needs: ['avocado', 'bread'], parts: [['brown-bread', 1], ['avocado', 0.5]] },
   { id: 'cheeseApple', slots: ['s'], photo: 'cheese', needs: ['cheese', 'fruit'], parts: [['cheese', 1.5], ['apple', 1]] },
+  // A scoop of protein powder shaken with a glass of milk, or with water when milk isn't an option.
+  { id: 'shakeMilk', slots: ['s'], photo: 'shake', needs: ['shake', 'dairy'], optIn: true, parts: [['shake', 1], ['milk', 1]] },
+  { id: 'shakeWater', slots: ['s'], photo: 'shake', needs: ['shake'], optIn: true, notWith: ['dairy', 'milk'], parts: [['shake', 1]] },
 ];
 
 const MEAT = new Set(['chicken-breast', 'chicken', 'mince', 'steak', 'boerewors', 'biltong', 'jerky', 'beef-stew', 'burger', 'wrap', 'bacon']);
@@ -97,6 +104,8 @@ const localEater = (a: MealAnswers) => !a.region || SOUTHERN_AFRICA.has(a.region
 function partsFor(idea: Idea, a: MealAnswers, strict: boolean): Part[] | null {
   if (idea.elsewhere && localEater(a)) return null;
   const likes = new Set(a.foods);
+  if (idea.optIn && !idea.needs.every(n => likes.has(n))) return null;
+  if (idea.notWith && likes.has(idea.notWith[0]) && partAllowed(idea.notWith[1], a.avoid)) return null;
   if (strict && likes.size && !idea.needs.every(n => likes.has(n))) return null;
   // Ideas without a main food (pancakes, pizza) only when that meal was ticked.
   if (strict && !idea.needs.length && idea.like && !a.meals.includes(idea.like)) return null;
@@ -143,7 +152,7 @@ function pool(slot: Slot, a: MealAnswers, all = false): Idea[] {
 // Foods that come in pieces, so a meal says "3 eggs", not "3.6 eggs": [smallest step, most in one meal].
 const PIECES: Record<string, [step: number, most: number]> = {
   egg: [1, 4], 'brown-bread': [1, 4], banana: [1, 2], apple: [1, 1], pancake: [1, 4], wrap: [1, 2], burger: [1, 2],
-  pizza: [1, 4], chicken: [1, 3], fish: [1, 2], yoghurt: [1, 2], avocado: [0.5, 1], potato: [0.5, 3], steak: [0.25, 1.5],
+  pizza: [1, 4], chicken: [1, 3], fish: [1, 2], yoghurt: [1, 2], avocado: [0.5, 1], potato: [0.5, 3], steak: [0.25, 1.5], shake: [1, 2],
   // Not in any ready-made meal, but counted in pieces when someone adds them in the meal editor.
   toast: [1, 4], orange: [1, 2], rusk: [1, 3], muffin: [1, 2], vetkoek: [1, 2], sandwich: [1, 2], 'protein-bar': [1, 2], biscuit: [1, 4], chocolate: [0.5, 2],
   bagel: [1, 2], croissant: [1, 2], 'english-muffin': [1, 2], waffle: [1, 3], 'hash-browns': [1, 3], 'hot-dog': [1, 2], taco: [1, 3], burrito: [1, 2],
@@ -151,10 +160,13 @@ const PIECES: Record<string, [step: number, most: number]> = {
   drumstick: [1, 4], thigh: [1, 3], 'fried-chicken': [1, 3], 'pork-chop': [1, 2], 'lamb-chop': [1, 3], viennas: [1, 4], 'meat-pie': [1, 1],
   salmon: [1, 2], roll: [1, 3], mielie: [1, 2], pear: [1, 1], peach: [1, 2], naartjie: [1, 3],
 };
+// Pieces said with a word instead of "×": "1 scoop Protein shake", not "1 × Protein shake".
+const PIECE_WORD: Record<string, [one: string, more: string]> = { shake: ['scoop', 'scoops'] };
 // The most of a food (g or ml) in one meal; anything not listed: 450.
 const MOST_G: Record<string, number> = {
   pap: 600, oats: 500, 'beef-stew': 600, salad: 300, veg: 400, 'chicken-breast': 350, mince: 300, 'peanut-butter': 48,
   cheese: 80, milk: 400, tomato: 250, chakalaka: 250, biltong: 100, tuna: 240, broccoli: 300, strawberries: 300, peanuts: 60,
+  s8120: 80, // dry oats in a shake
 };
 // How much breakfast, lunch and dinner may shrink or grow to fit the day (big eaters need big
 // plates). Snacks always stay a normal snack: a banana is one banana.
@@ -281,9 +293,12 @@ function evenOut(meals: PlanMeal[], a: MealAnswers, target: number, start: numbe
   const lastFixed = fixed.size ? Math.max(...fixed) : -1;
   let out = fitDay(meals, a, target, fixed, MAIN_COMFY);
   let added = 0;
-  const addSnack = (): boolean => {
-    const used = new Set(out.map(m => m.idea));
-    const list = pool('s', a).filter(i => !used.has(i.id));
+  const addSnack = (again = false): boolean => {
+    const times = (id: string) => out.filter(m => m.idea === id).length;
+    let list = pool('s', a).filter(i => !times(i.id));
+    // Hardly any snacks to pick from (very few foods ticked): one of them again rather than a day that
+    // comes up short, but never three times. Never foods they didn't tick (they may not eat them).
+    if (!list.length && again) list = pool('s', a).filter(i => times(i.id) < 2);
     if (!list.length) return false;
     const snack = sized(list[(start + added) % list.length], a, 's', target - total(out));
     const dinner = out.findIndex(m => m.slot === 'dinner');
@@ -296,7 +311,7 @@ function evenOut(meals: PlanMeal[], a: MealAnswers, target: number, start: numbe
   while (a.pattern !== 'three' && added < 3 && target - total(out) > target * 0.03 && addSnack()) out = fitDay(out, a, target, fixed, MAIN_COMFY);
   out = fitDay(out, a, target, fixed);
   // Still short with plates as big as is sensible (a very big target, or few foods): a snack after all.
-  while (added < 5 && target - total(out) > target * 0.04 && addSnack()) out = fitDay(out, a, target, fixed);
+  while (added < 5 && target - total(out) > target * 0.04 && addSnack(true)) out = fitDay(out, a, target, fixed);
   // Over (a low target): drop the biggest snack.
   while (total(out) - target > target * 0.03) {
     const snacks = out.map((m, i) => ({ m, i })).filter(x => x.m.slot === 'snack' && !x.m.custom && x.i > lastFixed);
@@ -374,7 +389,7 @@ export function mealItemsText(m: PlanMeal): string {
     .map(it => {
       if (!it.own && !commonById(it.food)) return null;
       const { name, unit } = itemInfo(it);
-      return unit === 'g' || unit === 'ml' ? `${itemAmount(it)} ${name}` : `${itemAmount(it)} × ${name}`;
+      return unit === 'g' || unit === 'ml' || (unit === 'piece' && PIECE_WORD[it.food]) ? `${itemAmount(it)} ${name}` : `${itemAmount(it)} × ${name}`;
     })
     .filter(Boolean)
     .join(' · ');
@@ -421,6 +436,7 @@ export const FOOD_LIKES: { v: FoodLike; photo: PlanPhoto }[] = [
   { v: 'beans', photo: 'beans' }, { v: 'veg', photo: 'veg' }, { v: 'salad', photo: 'salad' },
   { v: 'fruit', photo: 'fruit' }, { v: 'dairy', photo: 'yoghurt' }, { v: 'cheese', photo: 'cheese' },
   { v: 'nuts', photo: 'nuts' }, { v: 'oats', photo: 'oats' }, { v: 'avocado', photo: 'avocado' },
+  { v: 'shake', photo: 'shake' },
 ];
 export const MEAL_LIKES: { v: MealLike; photo: PlanPhoto }[] = [
   { v: 'oatsfruit', photo: 'oatsfruit' }, { v: 'eggtoast', photo: 'eggtoast' }, { v: 'pancakes', photo: 'pancakes' },
@@ -481,11 +497,15 @@ export function countText(n: number): string {
   return whole || !part ? `${whole}${part}` : part;
 }
 
-/** How much of a food, short: "3" (eggs), "155 g", "250 ml", "1½" (portions). */
+/** How much of a food, short: "3" (eggs), "1 scoop" (protein powder), "155 g", "250 ml", "1½" (portions). */
 export function itemAmount(it: MealItem): string {
   const { unit } = itemInfo(it);
   if (unit === 'portion') return countText(it.g);
-  if (unit === 'piece') return countText(it.g / (commonById(it.food)?.g ?? 100));
+  if (unit === 'piece') {
+    const n = it.g / (commonById(it.food)?.g ?? 100);
+    const word = PIECE_WORD[it.food];
+    return word ? `${countText(n)} ${n > 1 ? word[1] : word[0]}` : countText(n);
+  }
   return `${Math.round(it.g)} ${unit}`;
 }
 

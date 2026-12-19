@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { commonById } from '@/food/common';
-import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, MEAL_LIKES, mealToFoods, ownMealPlan, rebuildMealPlan, swapMeal, withTotals } from '@/plan/mealPlan';
+import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, itemAmount, mealItemsText, MEAL_LIKES, mealToFoods, ownMealPlan, rebuildMealPlan, swapMeal, withTotals } from '@/plan/mealPlan';
 import type { EatPattern, FoodAvoid, FoodLike, MealAnswers, MealLike, PlanMeal } from '@/store/types';
 
 // Kept separate from the app's own lists on purpose, so a mistake there gets caught here.
@@ -144,6 +144,48 @@ test('outside southern Africa, plans never suggest pap, biltong or other local f
     // In South Africa nothing changes: no beef jerky, biltong instead.
     const za = buildMealPlan({ foods, meals: [], avoid: [], pattern, region: 'ZA' }, 2400);
     assert.ok(!za.days.flat().some(m => m.items.some(it => it.food === 'jerky')), 'ZA got jerky');
+  }
+});
+
+test('protein shakes: only for people who ticked them, with milk when they drink it, water when they don\'t', () => {
+  const drinksMilk = (a: MealAnswers) => a.foods.includes('dairy') && !a.avoid.includes('noDairy');
+  let shakes = 0;
+  for (const { a, target } of people(3000)) {
+    for (const m of buildMealPlan(a, target).days.flat()) {
+      const scoop = m.items.find(it => it.food === 'shake');
+      if (!scoop) continue;
+      shakes++;
+      const where = `${m.idea} ${m.items.map(it => `${it.food} ${it.g}`).join(', ')} ${JSON.stringify(a)}`;
+      // Never for someone who didn't tick protein shakes, however few foods they ticked.
+      assert.ok(a.foods.includes('shake'), `a shake they didn't ask for: ${where}`);
+      // One to two scoops (halves are fine).
+      const n = scoop.g / 30;
+      assert.ok(n >= 1 && n <= 2 && Math.abs(n * 2 - Math.round(n * 2)) < 0.01, `${n} scoops: ${where}`);
+      if (m.idea === 'shakeMilk' || m.items.some(it => it.food === 'milk')) assert.ok(drinksMilk(a), `milk: ${where}`);
+      if (m.idea === 'shakeWater') assert.ok(!drinksMilk(a), `water when milk is fine: ${where}`);
+    }
+  }
+  assert.ok(shakes > 500, `only ${shakes} shakes`);
+
+  // Likes it all: the snack is a scoop with a glass of milk, and the breakfast shake is a real breakfast.
+  const all: MealAnswers = { foods: ['shake', 'dairy', 'fruit', 'eggs', 'oats', 'nuts', 'chicken', 'rice', 'bread'], meals: [], avoid: [], pattern: 'snacks' };
+  const withMilk = buildMealPlan(all, 2400).days.flat();
+  assert.deepEqual(withMilk.find(m => m.idea === 'shakeMilk')?.items, [{ food: 'shake', g: 30 }, { food: 'milk', g: 250 }]);
+  assert.equal(mealItemsText(withMilk.find(m => m.idea === 'shakeMilk')!), '1 scoop Protein shake · 250 ml Milk');
+  assert.deepEqual([30, 45, 60].map(g => itemAmount({ food: 'shake', g })), ['1 scoop', '1½ scoops', '2 scoops']);
+  assert.ok(!withMilk.some(m => m.idea === 'shakeWater'), 'water shake for a milk drinker');
+  assert.deepEqual(withMilk.find(m => m.idea === 'shakeBreakfast')?.items.map(it => it.food), ['shake', 'banana', 's8120', 'milk', 'peanut-butter']);
+
+  // No dairy: shaken with water, and the breakfast shake has no milk.
+  const noDairy = buildMealPlan({ ...all, avoid: ['noDairy'] }, 2400).days.flat();
+  assert.deepEqual(noDairy.find(m => m.idea === 'shakeWater')?.items, [{ food: 'shake', g: 30 }]);
+  assert.ok(!noDairy.some(m => m.idea === 'shakeMilk' || m.items.some(it => it.food === 'milk')), 'milk for someone with no dairy');
+  assert.deepEqual(noDairy.find(m => m.idea === 'shakeBreakfast')?.items.map(it => it.food), ['shake', 'banana', 's8120', 'peanut-butter']);
+
+  // Without the shake tick nothing changes, even for a picky eater whose plan has to borrow other foods.
+  for (const foods of [all.foods.filter(f => f !== 'shake'), ['fruit', 'chicken', 'dairy'] as FoodLike[]]) {
+    const plan = buildMealPlan({ foods, meals: [], avoid: [], pattern: 'five' }, 2000).days.flat();
+    assert.ok(!plan.some(m => m.items.some(it => it.food === 'shake')), `a shake for ${foods.join(', ')}`);
   }
 });
 
