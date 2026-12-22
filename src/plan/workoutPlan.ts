@@ -217,12 +217,6 @@ export function buildWorkoutPlan(a: WorkoutAnswers, goal: Goal, words: PlanWords
 export const weekdayOf = (d: Date | number = new Date()) => (new Date(d).getDay() + 6) % 7;
 
 /** Days picked at first, from the welcome answer "how many days a week". */
-export function defaultWeekdays(days?: 'low' | 'mid' | 'high'): number[] {
-  if (days === 'low') return [0, 3];
-  if (days === 'high') return [0, 1, 3, 4, 5];
-  return [0, 2, 4];
-}
-
 /** Weekday name for 0 = Monday … 6 = Sunday, in the phone's language. */
 export function weekdayName(i: number, style: 'short' | 'long' = 'short') {
   return new Date(2024, 0, 1 + i).toLocaleDateString(deviceLocale(), { weekday: style }); // 1 Jan 2024 was a Monday

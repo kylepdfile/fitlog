@@ -1,32 +1,25 @@
-// MAKE MY MEAL PLAN: tick the foods and meals you like (with real photos), say what you don't eat
-// and how you like to eat. Then 7 days of meals that add up to your daily food goal.
+// MAKE MY MEAL PLAN: say what you don't eat and tick the foods and meals you like (with real
+// photos), then how you like to eat. Then 7 days of meals that add up to your daily food goal.
+// (New users answer these inside the welcome questions; this screen changes the meal plan later.)
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { PhotoGrid, PhotoTile, planPageStyles, QTitle, QuestionPage, Thumb } from '@/components/PlanPhotos';
-import { Icon } from '@/components/Icon';
+import { planPageStyles, QTitle, QuestionPage, Thumb } from '@/components/PlanPhotos';
+import { AvoidChips, FoodGrid, MealGrid, PatternChoices } from '@/components/PlanQuestions';
+import { MealWeek } from '@/components/PlanSummary';
 import { Button, toast } from '@/components/ui';
-import { SOUTHERN_AFRICA } from '@/food/common';
 import { deviceRegion } from '@/food/region';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { kgTo } from '@/lib/util';
-import { buildMealPlan, dayTotals, FOOD_LIKES, ideaPhoto, mealItemsText, MEAL_LIKES } from '@/plan/mealPlan';
+import { buildMealPlan } from '@/plan/mealPlan';
+import { withAvoid } from '@/plan/onboarding';
 import { makePlan } from '@/plan/planMath';
-import type { PlanPhoto } from '@/plan/photos';
-import { weekdayName, weekdayOf } from '@/plan/workoutPlan';
-import type { EatPattern, FoodAvoid, MealAnswers } from '@/store/types';
+import type { MealAnswers } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
-
-const AVOID: FoodAvoid[] = ['vegetarian', 'noPork', 'noFish', 'noDairy', 'halal'];
-const PATTERNS: { v: EatPattern; photo: PlanPhoto }[] = [
-  { v: 'three', photo: 'plate' },
-  { v: 'snacks', photo: 'snack' },
-  { v: 'five', photo: 'smallmeal' },
-];
 
 export default function MealSetup() {
   const { t } = useTranslation();
@@ -36,11 +29,7 @@ export default function MealSetup() {
   const profile = useApp(s => s.profile);
   const weightUnit = useApp(s => s.settings.weightUnit);
   const [a, setA] = useState<MealAnswers>(() => ({ ...(saved ?? { foods: [], meals: [], avoid: [], pattern: 'snacks' }), region: deviceRegion() }));
-  // Pap is an everyday food in southern Africa only; elsewhere it isn't offered (unless picked before).
-  const foodLikes = FOOD_LIKES.filter(f => f.v !== 'pap' || !a.region || SOUTHERN_AFRICA.has(a.region) || a.foods.includes('pap'));
-  const [step, setStep] = useState(0); // 0 foods, 1 meals, 2 last bit, 3 result
-  const [day, setDay] = useState(weekdayOf());
-  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
+  const [step, setStep] = useState(0); // 0 foods, 1 meals, 2 how you eat, 3 result
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/plans'));
   const back = () => (step === 0 ? leave() : setStep(step - 1));
 
@@ -53,11 +42,10 @@ export default function MealSetup() {
         sub={t('planMaker.foodsSub')}
         onBack={back}
         buttons={<Button title={t('planMaker.next')} style={planPageStyles.bigBtn} onPress={() => (a.foods.length >= 3 ? setStep(1) : toast(t('planMaker.pickFoods')))} />}>
-        <PhotoGrid cols={3}>
-          {foodLikes.map(f => (
-            <PhotoTile key={f.v} photo={f.photo} height={100} label={t(`planMaker.foods.${f.v}`)} selected={a.foods.includes(f.v)} onPress={() => setA(x => ({ ...x, foods: toggle(x.foods, f.v) }))} />
-          ))}
-        </PhotoGrid>
+        <QTitle>{t('planMaker.avoidQ')}</QTitle>
+        <AvoidChips avoid={a.avoid} onChange={avoid => setA(x => withAvoid(x, avoid))} />
+        <QTitle>{t('planMaker.likeTitle')}</QTitle>
+        <FoodGrid foods={a.foods} avoid={a.avoid} region={a.region} onChange={foods => setA(x => ({ ...x, foods }))} />
       </QuestionPage>
     );
   }
@@ -65,52 +53,21 @@ export default function MealSetup() {
   if (step === 1) {
     return (
       <QuestionPage step={2} of={3} title={t('planMaker.mealsQ')} sub={t('planMaker.mealsSub')} onBack={back} buttons={<Button title={t('planMaker.next')} style={planPageStyles.bigBtn} onPress={() => setStep(2)} />}>
-        <PhotoGrid cols={3}>
-          {MEAL_LIKES.map(m => (
-            <PhotoTile key={m.v} photo={m.photo} height={118} label={t(`planMaker.mealLikes.${m.v}`)} selected={a.meals.includes(m.v)} onPress={() => setA(x => ({ ...x, meals: toggle(x.meals, m.v) }))} />
-          ))}
-        </PhotoGrid>
+        <MealGrid meals={a.meals} onChange={meals => setA(x => ({ ...x, meals }))} />
       </QuestionPage>
     );
   }
 
   if (step === 2) {
     return (
-      <QuestionPage step={3} of={3} title={t('planMaker.lastQ')} onBack={back} buttons={<Button title={t('planMaker.makeMeal')} style={planPageStyles.bigBtn} onPress={() => setStep(3)} />}>
-        <QTitle>{t('planMaker.avoidQ')}</QTitle>
-        <View style={st.chips}>
-          <Chip label={t('planMaker.avoidNone')} on={!a.avoid.length} onPress={() => setA(x => ({ ...x, avoid: [] }))} />
-          {AVOID.map(v => (
-            <Chip key={v} label={t(`planMaker.avoid.${v}`)} on={a.avoid.includes(v)} onPress={() => setA(x => ({ ...x, avoid: toggle(x.avoid, v) }))} />
-          ))}
-        </View>
-        <QTitle>{t('planMaker.patternQ')}</QTitle>
-        {PATTERNS.map(p => {
-          const on = a.pattern === p.v;
-          return (
-            <Pressable
-              key={p.v}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              onPress={() => setA(x => ({ ...x, pattern: p.v }))}
-              style={({ pressed }) => [st.option, on && st.optionOn, pressed && { opacity: 0.88 }]}>
-              <Thumb photo={p.photo} size={52} rounded={12} />
-              <View style={{ flex: 1 }}>
-                <Text style={st.optionTitle}>{t(`planMaker.pattern.${p.v}`)}</Text>
-                <Text style={st.muted}>{t(`planMaker.patternHint.${p.v}`)}</Text>
-              </View>
-              {on && <Icon name="check" size={22} color={colors.accent} />}
-            </Pressable>
-          );
-        })}
+      <QuestionPage step={3} of={3} title={t('planMaker.patternQ')} onBack={back} buttons={<Button title={t('planMaker.makeMeal')} style={planPageStyles.bigBtn} onPress={() => setStep(3)} />}>
+        <PatternChoices pattern={a.pattern} onChange={pattern => setA(x => ({ ...x, pattern }))} />
       </QuestionPage>
     );
   }
 
   // ---------- The plan ----------
   const plan = buildMealPlan(a, kcal);
-  const meals = plan.days[day];
-  const totals = dayTotals(meals);
   const goalDate = profile ? makePlan(profile).goalDate : undefined;
   const targetText =
     goalDate && profile?.goalKg !== undefined
@@ -139,64 +96,18 @@ export default function MealSetup() {
       <View style={[st.box, { flexDirection: 'row', gap: space.md, alignItems: 'center' }]}>
         <Thumb photo="plate" size={52} rounded={12} />
         <View style={{ flex: 1 }}>
-          <Text style={st.optionTitle}>{t('planMaker.target', { food: energy.fmt(kcal) })}</Text>
+          <Text style={st.title}>{t('planMaker.target', { food: energy.fmt(kcal) })}</Text>
           <Text style={st.muted}>{targetText}</Text>
         </View>
       </View>
-      <View style={[st.chips, { flexWrap: 'nowrap', gap: 5 }]}>
-        {[0, 1, 2, 3, 4, 5, 6].map(d => (
-          <Pressable key={d} accessibilityRole="tab" accessibilityState={{ selected: d === day }} accessibilityLabel={weekdayName(d, 'long')} onPress={() => setDay(d)} style={[st.dayChip, d === day && st.chipOn]}>
-            <Text style={st.chipText}>{weekdayName(d)}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={[st.box, { paddingVertical: space.sm }]}>
-        {meals.map((m, i) => (
-          <View key={i} style={st.mealRow}>
-            <Thumb photo={ideaPhoto(m.idea)} size={48} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={st.slot}>{t(`today.meals.${m.slot}`)}</Text>
-              <Text style={st.mealName}>{t('planMaker.idea', { returnObjects: true })[m.idea] ?? m.idea}</Text>
-              <Text style={st.items} numberOfLines={2}>
-                {mealItemsText(m)}
-              </Text>
-            </View>
-            <Text style={st.muted}>{energy.fmt(m.kcal)}</Text>
-          </View>
-        ))}
-        <View style={[st.mealRow, st.totalRow]}>
-          <Text style={[st.mealName, { flex: 1 }]}>{t('planMaker.total')}</Text>
-          <Text style={st.mealName}>{t('planMaker.totalLine', { food: energy.fmt(totals.kcal), g: totals.protein })}</Text>
-        </View>
-      </View>
-      {Math.abs(totals.kcal - kcal) > kcal * 0.05 && <Text style={[planPageStyles.note, { color: '#ffb088' }]}>{t('planMaker.dayOff', { food: energy.fmt(kcal) })}</Text>}
+      <MealWeek plan={plan} kcal={kcal} />
       <Text style={planPageStyles.note}>{t('planMaker.everyDay')}</Text>
     </QuestionPage>
   );
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={({ pressed }) => [st.chip, on && st.chipOn, pressed && { opacity: 0.85 }]}>
-      <Text style={st.chipText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const st = StyleSheet.create({
-  items: { color: colors.text2, fontSize: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
-  chip: { minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(15,17,21,0.55)', justifyContent: 'center' },
-  chipOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
-  chipText: { color: colors.text, fontWeight: '600', fontSize: font.small + 1, textAlign: 'center' },
-  dayChip: { flex: 1, minHeight: 40, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(15,17,21,0.55)', justifyContent: 'center' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, marginBottom: space.sm },
-  optionOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
-  optionTitle: { color: colors.text, fontSize: font.title, fontWeight: '800' },
-  muted: { color: colors.text2, fontSize: font.small, lineHeight: 19 },
   box: { backgroundColor: colors.glass, borderColor: colors.glassLine, borderWidth: 1, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md },
-  mealRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6 },
-  slot: { color: '#ffb088', fontSize: 12, fontWeight: '700' },
-  mealName: { color: colors.text, fontSize: font.body, fontWeight: '700' },
-  totalRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, marginTop: space.xs, paddingTop: space.sm },
+  title: { color: colors.text, fontSize: font.title, fontWeight: '800' },
+  muted: { color: colors.text2, fontSize: font.small, lineHeight: 19 },
 });
