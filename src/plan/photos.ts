@@ -34,6 +34,7 @@ export const PLAN_PHOTOS = {
   nuts: require('../../assets/plans/nuts.webp'),
   oats: require('../../assets/plans/oats.webp'),
   avocado: require('../../assets/plans/avocado.webp'),
+  shake: require('../../assets/plans/shake.webp'),
   oatsfruit: require('../../assets/plans/oatsfruit.webp'),
   eggtoast: require('../../assets/plans/eggtoast.webp'),
   pancakes: require('../../assets/plans/pancakes.webp'),

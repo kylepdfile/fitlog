@@ -86,7 +86,7 @@ export interface WorkoutAnswers {
 
 export type FoodLike =
   | 'chicken' | 'beef' | 'fish' | 'eggs' | 'rice' | 'pap' | 'potatoes' | 'bread' | 'pasta'
-  | 'beans' | 'veg' | 'salad' | 'fruit' | 'dairy' | 'cheese' | 'nuts' | 'oats' | 'avocado';
+  | 'beans' | 'veg' | 'salad' | 'fruit' | 'dairy' | 'cheese' | 'nuts' | 'oats' | 'avocado' | 'shake';
 export type MealLike =
   | 'oatsfruit' | 'eggtoast' | 'pancakes' | 'curry' | 'wrap' | 'sandwich'
   | 'pastadish' | 'stew' | 'bigsalad' | 'burger' | 'stirfry' | 'pizza';
