@@ -1,6 +1,7 @@
 // Search every food to put in a meal: the everyday foods (with groups like Breakfast or Snacks), plus
 // your own foods and foods you scanned or searched before, and (when you type) the many more built-in
-// foods. Used by the meal editor and "Make my own meals".
+// foods. A food that isn't there can be made right here ("Create your own food"). Used by the meal
+// editor, "Make my own meals" and "Save a meal".
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,11 +9,12 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { COMMON_FOODS, commonMatches, findFoods, goodFor, type CommonFood } from '@/food/common';
 import { useEnergy } from '@/lib/names';
 import { itemInfo, newItem } from '@/plan/mealPlan';
-import type { MealItem } from '@/store/types';
+import type { MealItem, MyFood } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
 import { Icon } from './Icon';
-import { Input } from './ui';
+import { MyFoodForm } from './MyFoodForm';
+import { Button, Input, toast } from './ui';
 
 type Group = 'all' | 'b' | 'l' | 's' | 'mine';
 export interface FoodChoice {
@@ -22,21 +24,28 @@ export interface FoodChoice {
   item: MealItem; // one normal portion
 }
 
+/** One of your own foods as a choice: one portion of it (`facts`: its energy, and its protein when known). */
+const ownChoice = (f: Pick<MyFood, 'id' | 'name' | 'portion' | 'kcal' | 'protein'>, facts: string[]): FoodChoice => ({
+  key: `my:${f.id}`,
+  name: f.name,
+  sub: [f.portion, ...facts].filter(Boolean).join(' · '),
+  item: { food: 'own', g: 1, own: { name: f.name, portion: f.portion, each: { kcal: f.kcal, protein: f.protein } } },
+});
+
 export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
   const { t } = useTranslation();
   const energy = useEnergy();
   const myFoods = useApp(s => s.myFoods);
   const days = useApp(s => s.days);
+  const saveMyFood = useApp(s => s.saveMyFood);
+  // Its energy, and its protein when it's known.
+  const facts = useCallback((f: { kcal: number; protein?: number }) => [energy.fmt(f.kcal), f.protein ? t('mealEdit.proteinG', { g: Math.round(f.protein * 10) / 10 }) : ''], [energy, t]);
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<Group>('all');
+  const [creating, setCreating] = useState(false);
 
   const mine = useMemo<FoodChoice[]>(() => {
-    const out: FoodChoice[] = myFoods.map(f => ({
-      key: `my:${f.id}`,
-      name: f.name,
-      sub: `${f.portion} · ${energy.fmt(f.kcal)}`,
-      item: { food: 'own', g: 1, own: { name: f.name, portion: f.portion, each: { kcal: f.kcal, protein: f.protein } } },
-    }));
+    const out: FoodChoice[] = myFoods.map(f => ownChoice(f, facts(f)));
     const seen = new Set([...out.map(c => c.name.toLowerCase()), ...COMMON_FOODS.map(f => f.name.toLowerCase())]);
     for (const key of Object.keys(days).sort().reverse()) {
       for (const f of days[key].food) {
@@ -44,12 +53,12 @@ export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
         if (f.planMeal || !f.per100?.kcal || !f.amount || seen.has(name.toLowerCase())) continue;
         seen.add(name.toLowerCase());
         const unit = f.unit ?? 'g';
-        out.push({ key: `recent:${name}`, name, sub: `${f.amount} ${unit} · ${energy.fmt(f.kcal)}`, item: { food: 'own', g: f.amount, own: { name, unit, per100: f.per100 } } });
+        out.push({ key: `recent:${name}`, name, sub: [`${f.amount} ${unit}`, ...facts(f)].filter(Boolean).join(' · '), item: { food: 'own', g: f.amount, own: { name, unit, per100: f.per100 } } });
       }
       if (out.length >= 60) break;
     }
     return out;
-  }, [myFoods, days, energy]);
+  }, [myFoods, days, facts]);
 
   // A built-in food as a choice: one normal portion.
   const choice = useCallback(
@@ -81,6 +90,49 @@ export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
     return [...sorted, ...findFoods(term, 40, false).filter(f => !have.has(f.name.toLowerCase())).map(choice)];
   }, [q, group, mine, choice]);
 
+  // Making a new food: saved to My foods, then picked like any other food.
+  if (creating) {
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.lg }}>
+        <Text style={st.createTitle}>{t('mealEdit.create')}</Text>
+        <Text style={[st.muted, { marginBottom: space.md }]}>{t('mealEdit.createHint')}</Text>
+        <MyFoodForm
+          start={{ name: q.trim() }}
+          actions={read => (
+            <>
+              <Button
+                title={t('mealEdit.createAndAdd')}
+                icon="add"
+                style={{ marginBottom: space.sm }}
+                onPress={() => {
+                  const food = read();
+                  if (!food) return;
+                  const id = saveMyFood(food);
+                  toast(t('food.myFood.saved'));
+                  setCreating(false);
+                  onPick(ownChoice({ id, ...food }, facts(food)));
+                }}
+              />
+              <Button variant="ghost" title={t('common.cancel')} onPress={() => setCreating(false)} />
+            </>
+          )}
+        />
+      </ScrollView>
+    );
+  }
+
+  const createRow = (
+    <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [st.create, pressed && { backgroundColor: colors.surface2 }]}>
+      <View style={st.createIcon}>
+        <Icon name="edit" size={18} color={colors.accent} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={st.name}>{t('mealEdit.create')}</Text>
+        <Text style={st.muted}>{t('mealEdit.createSub')}</Text>
+      </View>
+    </Pressable>
+  );
+
   return (
     <>
       <Input value={q} onChangeText={setQ} placeholder={t('mealEdit.search')} accessibilityLabel={t('mealEdit.search')} autoCorrect={false} />
@@ -95,7 +147,16 @@ export function FoodSearch({ onPick }: { onPick: (c: FoodChoice) => void }) {
         data={choices}
         keyExtractor={c => c.key}
         keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={group === 'mine' ? createRow : undefined}
         ListEmptyComponent={<Text style={st.empty}>{t(group === 'mine' && !q.trim() ? 'mealEdit.mineEmpty' : 'mealEdit.noMatch')}</Text>}
+        ListFooterComponent={
+          group === 'mine' ? undefined : (
+            <View style={{ marginTop: space.sm }}>
+              <Text style={[st.muted, { marginHorizontal: space.xs, marginBottom: 2 }]}>{t('mealEdit.cantFind')}</Text>
+              {createRow}
+            </View>
+          )
+        }
         renderItem={({ item: c }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={t('mealEdit.addNamed', { name: c.name })} onPress={() => onPick(c)} style={({ pressed }) => [st.food, pressed && { backgroundColor: colors.surface2 }]}>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -121,4 +182,7 @@ const st = StyleSheet.create({
   food: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   plus: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   empty: { color: colors.text2, textAlign: 'center', padding: space.lg },
+  create: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.sm },
+  createIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  createTitle: { color: colors.text, fontSize: font.title, fontWeight: '800', marginBottom: 2 },
 });

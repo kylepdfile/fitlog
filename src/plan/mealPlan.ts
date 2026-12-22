@@ -622,16 +622,38 @@ export function rebuildMealPlan(old: MealPlan, kcal: number): MealPlan {
 
 const MAIN_ORDER: Meal[] = ['breakfast', 'lunch', 'dinner'];
 
-/** A new empty meal for a day: the first of breakfast, lunch and dinner it doesn't have yet (in the
- *  right place in the day), otherwise a snack at the end. */
-export function addOwnMeal(meals: PlanMeal[]): PlanMeal[] {
-  const used = new Set(meals.map(m => m.slot));
-  const slot = MAIN_ORDER.find(s => !used.has(s)) ?? 'snack';
-  const meal: PlanMeal = { idea: 'own', slot, items: [], kcal: 0, protein: 0, carbs: 0, fat: 0, custom: true };
-  if (slot === 'snack') return [...meals, meal];
+/** The meal the "Add a meal" button suggests: the first of breakfast, lunch and dinner the day doesn't have yet, otherwise a snack. */
+export const nextMealSlot = (meals: PlanMeal[]): Meal => MAIN_ORDER.find(s => !meals.some(m => m.slot === s)) ?? 'snack';
+
+/** Puts a meal in its place in the day: breakfast, lunch and dinner in that order, with the snacks between
+ *  two of them shared out (a morning snack, then lunch, then an afternoon snack). A snack goes where
+ *  `snackAt` says, or at the end. */
+function placeMeal(meals: PlanMeal[], meal: PlanMeal, snackAt = meals.length): PlanMeal[] {
   const rank = (s: Meal) => MAIN_ORDER.indexOf(s);
-  const at = meals.findIndex(m => m.slot !== 'snack' && rank(m.slot) > rank(slot));
-  return at < 0 ? [...meals, meal] : [...meals.slice(0, at), meal, ...meals.slice(at)];
+  let at = snackAt;
+  if (meal.slot !== 'snack') {
+    // Between the last main meal that comes before it (or the same meal) and the first that comes after.
+    let hi = meals.findIndex(m => m.slot !== 'snack' && rank(m.slot) > rank(meal.slot));
+    if (hi < 0) hi = meals.length;
+    let lo = -1;
+    for (let i = 0; i < hi; i++) if (meals[i].slot !== 'snack') lo = i;
+    at = meal.slot === 'breakfast' && lo < 0 ? 0 : lo + 1 + Math.floor((hi - lo - 1) / 2);
+  }
+  return [...meals.slice(0, at), meal, ...meals.slice(at)];
+}
+
+/** A new empty meal for a day, in the right place in the day. Without a choice it's the meal the day
+ *  is missing (breakfast, lunch, dinner), otherwise a snack at the end. */
+export function addOwnMeal(meals: PlanMeal[], slot: Meal = nextMealSlot(meals)): PlanMeal[] {
+  return placeMeal(meals, { idea: 'own', slot, items: [], kcal: 0, protein: 0, carbs: 0, fat: 0, custom: true });
+}
+
+/** Makes meal `index` a different meal (a snack becomes lunch...): same foods, moved to its place in the day. */
+export function setMealSlot(meals: PlanMeal[], index: number, slot: Meal): PlanMeal[] {
+  const m = meals[index];
+  if (!m || m.slot === slot) return meals;
+  const rest = meals.filter((_, i) => i !== index);
+  return placeMeal(rest, { ...m, slot, custom: true }, index);
 }
 
 /** The week someone made, as their meal plan: empty meals left out, every meal "their way" so the app never resizes it. */

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { commonById } from '@/food/common';
-import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, itemAmount, mealItemsText, MEAL_LIKES, mealToFoods, ownMealPlan, rebuildMealPlan, swapMeal, withTotals } from '@/plan/mealPlan';
+import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, itemAmount, mealItemsText, MEAL_LIKES, mealToFoods, nextMealSlot, ownMealPlan, rebuildMealPlan, setMealSlot, swapMeal, withTotals } from '@/plan/mealPlan';
 import type { EatPattern, FoodAvoid, FoodLike, MealAnswers, MealLike, PlanMeal } from '@/store/types';
 
 // Kept separate from the app's own lists on purpose, so a mistake there gets caught here.
@@ -196,6 +196,28 @@ test('Make my own meals: meals go in the right order, the numbers add up, and th
   assert.deepEqual(day.map(m => m.slot), ['breakfast', 'lunch', 'dinner', 'snack', 'snack']);
   const noLunch = addOwnMeal([day[0], day[2]]);
   assert.deepEqual(noLunch.map(m => m.slot), ['breakfast', 'lunch', 'dinner']);
+  // Picking the meal yourself: a second lunch goes after the first, a breakfast goes first.
+  assert.deepEqual(addOwnMeal(day, 'lunch').map(m => m.slot), ['breakfast', 'lunch', 'lunch', 'dinner', 'snack', 'snack']);
+  assert.deepEqual(addOwnMeal([day[1], day[3]], 'breakfast').map(m => m.slot), ['breakfast', 'lunch', 'snack']);
+  assert.equal(nextMealSlot(day), 'snack');
+  assert.equal(nextMealSlot([day[0], day[2]]), 'lunch');
+
+  // Changing what a meal is: a snack after dinner becomes lunch (moves before dinner, keeps its food),
+  // lunch becomes a snack (stays where it is), and the same meal again changes nothing.
+  const snackWithFood = withTotals({ ...day[3], items: [{ food: 'banana', g: 118 }] });
+  const ordered = [day[0], day[2], snackWithFood];
+  const toLunch = setMealSlot(ordered, 2, 'lunch');
+  assert.deepEqual(toLunch.map(m => m.slot), ['breakfast', 'lunch', 'dinner']);
+  assert.deepEqual(toLunch[1].items, snackWithFood.items);
+  assert.equal(toLunch[1].kcal, snackWithFood.kcal);
+  assert.deepEqual(setMealSlot(toLunch, 1, 'snack').map(m => m.slot), ['breakfast', 'snack', 'dinner']);
+  // Two snacks between breakfast and dinner: lunch goes between them (morning snack, lunch, afternoon snack).
+  const snacky = [day[0], day[3], day[4], day[2]];
+  assert.deepEqual(addOwnMeal(snacky, 'lunch').map(m => m.slot), ['breakfast', 'snack', 'lunch', 'snack', 'dinner']);
+  const lastToLunch = setMealSlot([day[0], day[3], day[4], day[2], { ...day[3], idea: 'late' }], 4, 'lunch');
+  assert.deepEqual(lastToLunch.map(m => m.slot), ['breakfast', 'snack', 'lunch', 'snack', 'dinner']);
+  assert.equal(lastToLunch[2].idea, 'late');
+  assert.equal(setMealSlot(toLunch, 1, 'lunch'), toLunch);
 
   // 150 g rice + 200 g chicken breast: exactly what goes into the food diary.
   const lunch = withTotals({ ...day[1], items: addItem(addItem([], { food: 'rice', g: 150 }), { food: 'chicken-breast', g: 200 }) });

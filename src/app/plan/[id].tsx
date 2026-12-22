@@ -1,4 +1,5 @@
-// EDIT PLAN: rename the plan and its days, add or remove exercises, change sets × reps.
+// EDIT PLAN: rename the plan and its days, add or remove exercises, change sets × reps. Each workout
+// says which days of the week it's on.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import { ExercisePicker } from '@/components/ExercisePicker';
 import { Button, Card, confirm, Divider, Empty, Field, Grow, IconButton, Input, NumberInput, Row, Screen, Txt } from '@/components/ui';
 import { useExName } from '@/lib/names';
 import { uid } from '@/lib/util';
+import { weekdayName } from '@/plan/workoutPlan';
 import { findExercise, useApp } from '@/store/useApp';
 import { colors, space } from '@/theme';
 
@@ -53,6 +55,11 @@ export default function EditPlan() {
               }}
             />
           </Row>
+          {!!plan.schedule?.includes(d.id) && (
+            <Txt muted small style={{ marginTop: -space.xs, marginBottom: space.sm }}>
+              {t('plans.onDays', { days: [0, 1, 2, 3, 4, 5, 6].filter(w => plan.schedule?.[w] === d.id).map(w => weekdayName(w, 'long')).join(', ') })}
+            </Txt>
+          )}
           {d.items.length === 0 && <Empty>{t('plans.noExercises')}</Empty>}
           {d.items.map((it, ii) => {
             const ex = findExercise(it.exerciseId, custom);

@@ -94,13 +94,15 @@ export default function WorkoutSetup() {
       : t(`planMaker.why.${goal}`);
   const whereText = answers.where.map(w => t(`planMaker.where.${w}`).toLowerCase()).join(', ');
 
-  const save = () => {
+  // Saved, then to the week (or straight to changing the workouts yourself).
+  const save = (thenEdit = false) => {
     const before = useApp.getState().settings.calorieGoal;
     useApp.getState().saveMadePlan({ ...plan, id: planId, made: { ...answers, goal, cardioPct } });
     // The food goal counts these workouts, so it may change: say so.
     const after = useApp.getState().settings.calorieGoal;
     toast(after !== before ? t('planMaker.workoutSavedFood', { food: energy.fmt(after) }) : t('planMaker.workoutSaved'));
     router.replace('/(tabs)/plans');
+    if (thenEdit) router.push({ pathname: '/plan/[id]', params: { id: planId } });
   };
 
   return (
@@ -110,7 +112,8 @@ export default function WorkoutSetup() {
       onBack={() => setStep(2)}
       buttons={
         <>
-          <Button title={t('planMaker.saveWorkout')} style={planPageStyles.bigBtn} onPress={save} />
+          <Button title={t('planMaker.saveWorkout')} style={planPageStyles.bigBtn} onPress={() => save()} />
+          <Button variant="ghost" icon="edit" title={t('planMaker.saveAndEdit')} onPress={() => save(true)} />
           <Button variant="ghost" title={t('planMaker.changeSomething')} onPress={() => setStep(0)} />
         </>
       }>

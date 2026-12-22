@@ -64,6 +64,7 @@ const ICONS = {
   moon: { ios: 'moon.fill', android: 'bedtime', web: 'bedtime' },
   flag: { ios: 'flag.fill', android: 'flag', web: 'flag' },
   left: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
+  down: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -1,5 +1,7 @@
 // PLANS: your week, Monday to Sunday: each day's workout (or "Rest day") and meals. Tap a day to
 // see it. If there's no workout or meal plan yet, big buttons ask a few questions and make one.
+// "Change my workout plan" and "Change my meal plan" each give two ways: answer the questions again,
+// or change it yourself.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,11 +47,22 @@ export default function Plans() {
   const plan = useApp(s => s.plans.find(p => p.id === s.currentPlan?.planId && p.schedule));
   const mealPlan = useApp(s => s.mealPlan);
   const today = weekdayOf();
-  const [choosing, setChoosing] = useState(false);
-  const go = (path: '/plan/meal-setup' | '/plan/my-meals') => {
-    setChoosing(false);
-    router.push(path);
+  const [choosing, setChoosing] = useState<'workout' | 'meal' | null>(null);
+  const go = (open: () => void) => {
+    setChoosing(null);
+    open();
   };
+  // Two ways to change a plan: the app makes it from your answers, or you change it yourself.
+  const choices =
+    choosing === 'workout'
+      ? ([
+          ['ask', 'check', t('plans.askAgain'), t('plans.askAgainWorkoutText'), () => router.push('/plan/workout-setup')],
+          ['own', 'edit', t('plans.changeOwnWorkouts'), t('plans.changeOwnWorkoutsText'), () => plan && router.push({ pathname: '/plan/[id]', params: { id: plan.id } })],
+        ] as const)
+      : ([
+          ['ask', 'check', t('plans.askAgain'), t('plans.askAgainText'), () => router.push('/plan/meal-setup')],
+          ['own', 'edit', t('plans.makeOwn'), t('plans.makeOwnText'), () => router.push('/plan/my-meals')],
+        ] as const);
 
   const goalDate = profile ? makePlan(profile).goalDate : undefined;
   const goalLine =
@@ -124,21 +137,15 @@ export default function Plans() {
       )}
 
       <View style={{ gap: space.sm, marginTop: space.md }}>
-        {plan && <Button variant="ghost" icon="edit" title={t('plans.changeWorkout')} onPress={() => router.push('/plan/workout-setup')} />}
-        {mealPlan && <Button variant="ghost" icon="edit" title={t('plans.changeMeal')} onPress={() => setChoosing(true)} />}
+        {plan && <Button variant="ghost" icon="edit" title={t('plans.changeWorkout')} onPress={() => setChoosing('workout')} />}
+        {mealPlan && <Button variant="ghost" icon="edit" title={t('plans.changeMeal')} onPress={() => setChoosing('meal')} />}
         <Button variant="ghost" icon="plans" title={t('plans.allPlans')} onPress={() => router.push('/plan/all')} />
       </View>
 
-      {/* Two ways to change the meal plan: the app picks the meals, or you make them yourself. */}
-      <Sheet visible={choosing} title={t('plans.changeMeal')} onClose={() => setChoosing(false)}>
+      <Sheet visible={choosing !== null} title={choosing === 'workout' ? t('plans.changeWorkout') : t('plans.changeMeal')} onClose={() => setChoosing(null)}>
         <View style={{ gap: space.sm }}>
-          {(
-            [
-              ['/plan/meal-setup', 'check', t('plans.askAgain'), t('plans.askAgainText')],
-              ['/plan/my-meals', 'edit', t('plans.makeOwn'), t('plans.makeOwnText')],
-            ] as const
-          ).map(([path, icon, title, text]) => (
-            <Pressable key={path} accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => go(path)} style={({ pressed }) => [st.choice, pressed && { opacity: 0.85 }]}>
+          {choices.map(([key, icon, title, text, open]) => (
+            <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => go(open)} style={({ pressed }) => [st.choice, pressed && { opacity: 0.85 }]}>
               <View style={st.choiceIcon}>
                 <Icon name={icon} size={22} color={colors.brand} />
               </View>

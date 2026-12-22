@@ -1,16 +1,17 @@
 // The meals from the meal plan for one day, with a photo each, "I ate it" (today only) and "Change"
-// (opens the meal editor). Above them: the day against the food goal, with warnings once someone
-// has changed meals by hand.
+// (opens the meal editor). Above them: the day against the food and protein goals, and the coach's tip
+// for the day (more protein, or meals that fit the goal again).
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { dayKey } from '@/lib/util';
 import { useEnergy } from '@/lib/names';
-import { dayChecks, fitOtherMeals, ideaPhoto, mealItemsText, mealToFoods } from '@/plan/mealPlan';
+import { dayChecks, fitOtherMeals, ideaPhoto, itemInfo, mealItemsText, mealToFoods } from '@/plan/mealPlan';
 import { dayLog, useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
-import { DayBar, DayWarnings } from './DayCheck';
+import { CoachTip } from './CoachTip';
+import { DayBar } from './DayCheck';
 import { MealEditor } from './MealEditor';
 import { Thumb } from './PlanPhotos';
 import { Tag, toast } from './ui';
@@ -27,6 +28,8 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
   const today = dayKey();
   const eaten = new Set(dayLog(days, today).food.map(f => f.planMeal).filter(Boolean));
   const ideaName = (id: string) => t('planMaker.idea', { returnObjects: true })[id] ?? id;
+  // A meal of one food someone (or the coach) added is called by that food: "Greek yoghurt", not "My own meal".
+  const mealTitle = (m: (typeof meals)[number]) => (m.idea === 'own' && m.items.length === 1 ? itemInfo(m.items[0]).name : ideaName(m.idea));
 
   const ate = (i: number) => {
     useApp.getState().addFoods(mealToFoods(meals[i], `${today}#${i}`));
@@ -40,17 +43,24 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
     const off = dayChecks(next, plan.kcal, 0).some(c => c.kind === 'over' || c.kind === 'under');
     toast(t(off ? 'mealEdit.fitCant' : 'mealEdit.fitDone'));
   };
-  // Made by the app, the day already fits; warnings only matter once meals were changed by hand.
-  const changed = meals.some(m => m.custom);
 
   return (
     <View>
       <DayBar meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} />
-      {changed && <DayWarnings meals={meals} goal={plan.kcal} proteinGoal={proteinGoal} onFix={plan.own ? undefined : fit} />}
+      <CoachTip
+        meals={meals}
+        goal={plan.kcal}
+        proteinGoal={proteinGoal}
+        own={!!plan.own}
+        answers={plan.answers}
+        keep={done}
+        onChange={next => useApp.getState().replacePlanDay(day, next)}
+        onFit={plan.own ? undefined : fit}
+      />
       {editing !== null && <MealEditor day={day} index={editing} eaten={done} onClose={() => setEditing(null)} />}
       {meals.map((m, i) => {
         const done = isToday && eaten.has(`${today}#${i}`);
-        const name = ideaName(m.idea);
+        const name = mealTitle(m);
         return (
           <View key={i} style={st.row}>
             <Thumb photo={ideaPhoto(m.idea)} size={44} />

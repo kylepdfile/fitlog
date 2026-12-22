@@ -1,118 +1,63 @@
 // MAKE MY OWN MEALS: build the meal plan yourself, day by day. Every meal is the foods you choose, in
-// the amounts you choose (grams, or pieces for things like eggs). The day is shown against the food
-// goal as you go, and a day can be copied to other days so the week is quick to fill.
+// the amounts you choose (grams, or pieces for things like eggs). You pick what each meal is (breakfast,
+// lunch, dinner or a snack) and can change it by tapping its name. The day is shown against the food
+// goal as you go, with the coach's tips, and a day can be copied to other days so the week is quick to fill.
 import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DayBar, DayWarnings } from '@/components/DayCheck';
-import { FoodSearch, type FoodChoice } from '@/components/FoodSearch';
+import { AddFood } from '@/components/AddFood';
+import { CoachTip } from '@/components/CoachTip';
+import { DayBar } from '@/components/DayCheck';
 import { Icon } from '@/components/Icon';
+import { Thumb } from '@/components/PlanPhotos';
 import { Sheet } from '@/components/Sheet';
-import { Button, Card, confirm, IconButton, Screen, Txt, toast } from '@/components/ui';
-import { commonById } from '@/food/common';
+import { Button, Card, confirm, Screen, Txt, toast } from '@/components/ui';
 import { deviceRegion } from '@/food/region';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { fmtInt } from '@/lib/util';
-import { addItem, addOwnMeal, countText, itemAmount, itemInfo, itemStep, ownMealPlan, stepItem, withTotals } from '@/plan/mealPlan';
+import { addItem, addOwnMeal, itemAmount, itemInfo, itemStep, nextMealSlot, ownMealPlan, setMealSlot, stepItem, withTotals } from '@/plan/mealPlan';
+import type { PlanPhoto } from '@/plan/photos';
 import { weekdayName, weekdayOf } from '@/plan/workoutPlan';
-import type { MealItem, PlanMeal } from '@/store/types';
+import type { Meal, MealItem, PlanMeal } from '@/store/types';
 import { useApp } from '@/store/useApp';
 import { colors, font, radius, space } from '@/theme';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 const copyMeals = (meals: PlanMeal[]) => meals.map(m => ({ ...m, items: m.items.map(i => ({ ...i, own: i.own && { ...i.own } })) }));
+const SLOTS: [Meal, PlanPhoto][] = [
+  ['breakfast', 'oatsfruit'],
+  ['lunch', 'sandwich'],
+  ['dinner', 'plate'],
+  ['snack', 'snack'],
+];
 
-/** Quick amounts for a food: grams (or ml), or how many pieces / portions. */
-function presets(it: MealItem): { label: string; g: number }[] {
-  const { unit } = itemInfo(it);
-  if (unit === 'portion') return [0.5, 1, 1.5, 2, 3].map(n => ({ label: countText(n), g: n }));
-  const piece = commonById(it.food)?.g ?? 100;
-  if (unit === 'piece') return [1, 2, 3, 4, 5].map(n => ({ label: String(n), g: n * piece }));
-  return [50, 100, 150, 200, 250].map(g => ({ label: `${g} ${unit}`, g }));
-}
-
-/** Pick a food, then how much of it. */
-function AddFood({ mealName, onAdd, onClose }: { mealName: string; onAdd: (it: MealItem, name: string) => void; onClose: () => void }) {
+/** Which meal is it? Breakfast, lunch, dinner or a snack, with the one it is now (or the one we suggest) ticked. */
+function SlotSheet({ title, on, onPick, onClose }: { title: string; on: Meal | null; onPick: (m: Meal) => void; onClose: () => void }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const energy = useEnergy();
-  const [picked, setPicked] = useState<FoodChoice | null>(null);
-  const [item, setItem] = useState<MealItem | null>(null);
-  const pick = (c: FoodChoice) => {
-    setPicked(c);
-    setItem(c.item);
-  };
-  const back = () => (picked ? setPicked(null) : onClose());
-  const info = item ? itemInfo(item) : null;
-  const byWeight = info?.unit === 'g' || info?.unit === 'ml';
-
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={back} statusBarTranslucent>
-      <View style={st.backdrop}>
-        <View style={[st.sheet, { paddingBottom: insets.bottom + space.md }]}>
-          <View style={st.head}>
-            {picked && <IconButton icon="back" label={t('common.back')} onPress={() => setPicked(null)} />}
-            <Text style={st.title} numberOfLines={1} accessibilityRole="header">
-              {picked ? picked.name : t('myMeals.addTo', { meal: mealName.toLowerCase() })}
-            </Text>
-            <IconButton icon="close" label={t('common.close')} onPress={onClose} />
-          </View>
-          {!picked || !item || !info ? (
-            <FoodSearch onPick={pick} />
-          ) : (
-            <View style={{ gap: space.md }}>
-              <Txt muted>{t('myMeals.howMuch')}</Txt>
-              <View style={st.amountRow}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('mealEdit.less', { name: info.name })} onPress={() => setItem(stepItem(item, -1))} style={st.bigStep}>
-                  <Icon name="remove" size={24} />
-                </Pressable>
-                {byWeight ? (
-                  <View style={st.amountBox}>
-                    <TextInput
-                      value={String(Math.round(item.g))}
-                      onChangeText={v => {
-                        const n = Number(v.replace(/[^0-9]/g, ''));
-                        setItem({ ...item, g: Math.min(5000, n) });
-                      }}
-                      keyboardType="number-pad"
-                      selectTextOnFocus
-                      accessibilityLabel={t('myMeals.howMuch')}
-                      style={[st.amountInput, { width: 100 }]}
-                    />
-                    <Text style={st.amountUnit}>{info.unit}</Text>
-                  </View>
-                ) : (
-                  <Text style={[st.amountInput, { minWidth: 120 }]}>{itemAmount(item)}</Text>
-                )}
-                <Pressable accessibilityRole="button" accessibilityLabel={t('mealEdit.more', { name: info.name })} onPress={() => setItem(stepItem(item, 1))} style={st.bigStep}>
-                  <Icon name="add" size={24} />
-                </Pressable>
-              </View>
-              <View style={st.presets}>
-                {presets(item).map(p => {
-                  const on = Math.abs(p.g - item.g) < 0.01;
-                  return (
-                    <Pressable key={p.label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setItem({ ...item, g: p.g })} style={[st.preset, on && st.presetOn]}>
-                      <Text style={st.presetText}>{p.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text style={st.nums}>{t('mealEdit.kcalProtein', { food: energy.fmt(info.nums.kcal), g: Math.round(info.nums.protein) })}</Text>
-              <Button
-                title={t('myMeals.addTo', { meal: mealName.toLowerCase() })}
-                disabled={!(item.g > 0)}
-                onPress={() => onAdd(item, info.name)}
-              />
-            </View>
-          )}
-        </View>
+    <Sheet visible title={title} onClose={onClose}>
+      <View style={{ gap: space.sm }}>
+        {SLOTS.map(([slot, photo]) => {
+          const name = t(`today.meals.${slot}`);
+          return (
+            <Pressable
+              key={slot}
+              accessibilityRole="button"
+              accessibilityState={{ selected: slot === on }}
+              accessibilityLabel={name}
+              onPress={() => onPick(slot)}
+              style={({ pressed }) => [st.slot, slot === on && st.slotOn, pressed && { opacity: 0.85 }]}>
+              <Thumb photo={photo} size={48} rounded={10} />
+              <Text style={[st.itemName, { flex: 1 }]}>{name}</Text>
+              {slot === on && <Icon name="check" size={20} color={colors.accent} />}
+            </Pressable>
+          );
+        })}
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -128,6 +73,8 @@ export default function MyMeals() {
   const [days, setDays] = useState(start);
   const [day, setDay] = useState(() => weekdayOf());
   const [adding, setAdding] = useState<number | null>(null);
+  // Picking what a new meal is ('new'), or changing what meal number i is.
+  const [slotFor, setSlotFor] = useState<'new' | number | null>(null);
   const [copying, setCopying] = useState(false);
   const [copyTo, setCopyTo] = useState<number[]>([]);
   const [done, setDone] = useState(false);
@@ -205,7 +152,7 @@ export default function MyMeals() {
       <Card>
         <Text style={st.dayTitle}>{dayName}</Text>
         <DayBar meals={meals} goal={goal} proteinGoal={proteinGoal} />
-        {meals.some(m => m.items.length) && <DayWarnings meals={meals} goal={goal} proteinGoal={proteinGoal} />}
+        <CoachTip meals={meals} goal={goal} proteinGoal={proteinGoal} own answers={plan?.answers} onChange={ms => editDay(() => ms)} />
       </Card>
 
       {meals.length === 0 && (
@@ -223,7 +170,15 @@ export default function MyMeals() {
         <Card key={`${day}:${mi}:${m.slot}`}>
           <View style={st.mealHead}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={st.mealName}>{mealName(m)}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('myMeals.changeSlotLabel', { meal: mealName(m) })}
+                onPress={() => setSlotFor(mi)}
+                hitSlop={8}
+                style={({ pressed }) => [st.slotBtn, pressed && { opacity: 0.7 }]}>
+                <Text style={st.mealName}>{mealName(m)}</Text>
+                <Icon name="down" size={22} color={colors.text2} />
+              </Pressable>
               {m.idea !== 'own' && <Txt muted small>{ideaName(m.idea)}</Txt>}
             </View>
             <Text style={st.mealKcal}>{energy.fmt(m.kcal)}</Text>
@@ -268,7 +223,7 @@ export default function MyMeals() {
         </Card>
       ))}
 
-      <Pressable accessibilityRole="button" onPress={() => editDay(addOwnMeal)} style={st.addMeal}>
+      <Pressable accessibilityRole="button" onPress={() => setSlotFor('new')} style={st.addMeal}>
         <Icon name="add" size={20} />
         <Text style={st.itemName}>{t('myMeals.addMeal')}</Text>
       </Pressable>
@@ -279,12 +234,26 @@ export default function MyMeals() {
 
       {adding !== null && meals[adding] && (
         <AddFood
-          mealName={mealName(meals[adding])}
+          title={t('myMeals.addTo', { meal: mealName(meals[adding]).toLowerCase() })}
           onClose={() => setAdding(null)}
           onAdd={(it, name) => {
             setItems(adding, addItem(meals[adding].items, it));
             setAdding(null);
             toast(t('mealEdit.added', { name }));
+          }}
+        />
+      )}
+
+      {slotFor !== null && (
+        <SlotSheet
+          title={slotFor === 'new' ? t('myMeals.whichMeal') : t('myMeals.changeSlot', { meal: mealName(meals[slotFor]) })}
+          on={slotFor === 'new' ? nextMealSlot(meals) : (meals[slotFor]?.slot ?? null)}
+          onClose={() => setSlotFor(null)}
+          onPick={slot => {
+            const i = slotFor;
+            setSlotFor(null);
+            if (i === 'new') editDay(ms => addOwnMeal(ms, slot));
+            else editDay(ms => setMealSlot(ms, i, slot));
           }}
         />
       )}
@@ -328,6 +297,9 @@ const st = StyleSheet.create({
   dayTitle: { color: colors.text, fontSize: font.title, fontWeight: '800', marginBottom: space.sm },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
   mealName: { color: colors.text, fontSize: font.title, fontWeight: '800' },
+  slotBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 36 },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, minHeight: 64, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2 },
+  slotOn: { borderColor: colors.accent, borderWidth: 2 },
   mealKcal: { color: colors.text2, fontSize: font.small },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   itemName: { color: colors.text, fontSize: font.body, fontWeight: '700' },
@@ -341,18 +313,4 @@ const st = StyleSheet.create({
   copyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   copyDay: { width: '31%', flexDirection: 'row', gap: 6, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   copyDayOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: 640, height: '94%', backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.lg, paddingTop: space.md },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.sm },
-  title: { color: colors.text, fontSize: font.title + 2, fontWeight: '800', flex: 1 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },
-  bigStep: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  amountBox: { flexDirection: 'row', alignItems: 'baseline', gap: 4, width: 150, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: colors.accent },
-  amountInput: { color: colors.text, fontSize: 40, fontWeight: '800', textAlign: 'center', minWidth: 80, padding: 0 },
-  amountUnit: { color: colors.text2, fontSize: font.title, fontWeight: '700' },
-  presets: { flexDirection: 'row', gap: 6 },
-  preset: { flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  presetOn: { borderColor: colors.accent },
-  presetText: { color: colors.text, fontSize: font.small },
-  nums: { color: colors.text, fontSize: font.body, fontWeight: '700', textAlign: 'center' },
 });
