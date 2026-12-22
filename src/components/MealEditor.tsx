@@ -7,6 +7,7 @@ import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useEnergy } from '@/lib/names';
+import { mealNameKey } from '@/plan/mealNames';
 import {
   addItem,
   dayChecks,
@@ -43,7 +44,7 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
   const [adding, setAdding] = useState(false);
 
   const meal = draft[index];
-  const ideaName = (id: string) => t('planMaker.idea', { returnObjects: true })[id] ?? id;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   const slotName = meal ? t(`today.meals.${meal.slot}`) : '';
   const goal = plan?.kcal ?? 0;
 
@@ -120,7 +121,7 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
                       <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pick(m)} style={[st.idea, on && st.ideaOn]}>
                         <Thumb photo={ideaPhoto(m.idea)} size={52} />
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={st.name}>{ideaName(m.idea)}</Text>
+                          <Text style={st.name}>{ideaName(m)}</Text>
                           <Text style={st.muted} numberOfLines={2}>
                             {mealItemsText(m)}
                           </Text>
@@ -136,7 +137,7 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
                     <Thumb photo={ideaPhoto(meal.idea)} size={52} />
                     <View style={{ flex: 1 }}>
                       <Text style={st.slot}>{slotName}</Text>
-                      <Text style={[st.name, { fontSize: font.title }]}>{ideaName(meal.idea)}</Text>
+                      <Text style={[st.name, { fontSize: font.title }]}>{ideaName(meal)}</Text>
                     </View>
                     {meal.custom && <Tag accent>{t('mealEdit.yourWay')}</Tag>}
                   </View>

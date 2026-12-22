@@ -6,10 +6,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { deviceLocale } from '@/i18n';
 import { useEnergy, useExName } from '@/lib/names';
+import { mealNameKey } from '@/plan/mealNames';
 import { dayTotals, ideaPhoto, mealItemsText } from '@/plan/mealPlan';
 import { STEP_GOAL } from '@/plan/planMath';
 import { weekdayName, weekdayOf, type PlanWords } from '@/plan/workoutPlan';
-import type { MealPlan, Plan } from '@/store/types';
+import type { MealPlan, Plan, PlanMeal } from '@/store/types';
 import { findExercise, useApp } from '@/store/useApp';
 import { colors, font, photoTextShadow, radius, space } from '@/theme';
 import { planPageStyles, Thumb } from './PlanPhotos';
@@ -84,7 +85,7 @@ export function MealWeek({ plan, kcal }: { plan: MealPlan; kcal: number }) {
   const [day, setDay] = useState(weekdayOf());
   const meals = plan.days[day] ?? [];
   const totals = dayTotals(meals);
-  const ideaName = (id: string) => t('planMaker.idea', { returnObjects: true })[id] ?? id;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   return (
     <>
       <View style={st.dayChips}>
@@ -100,7 +101,7 @@ export function MealWeek({ plan, kcal }: { plan: MealPlan; kcal: number }) {
             <Thumb photo={ideaPhoto(m.idea)} size={48} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={st.slot}>{t(`today.meals.${m.slot}`)}</Text>
-              <Text style={st.mealName}>{ideaName(m.idea)}</Text>
+              <Text style={st.mealName}>{ideaName(m)}</Text>
               <Text style={st.items} numberOfLines={2}>
                 {mealItemsText(m)}
               </Text>

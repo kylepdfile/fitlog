@@ -1,6 +1,7 @@
 // What the home screen widgets show, worked out from the saved app data. Kept free of React and
 // phone-only code, so it can be tested and also run in the background when the app is closed.
 import { dayKey } from '@/lib/util';
+import { mealNameKey } from '@/plan/mealNames';
 import { activeDays, dayStreak } from '@/store/stats';
 import type { AppData, Meal } from '@/store/types';
 
@@ -71,7 +72,7 @@ function nextMeal(d: Data, now: number): WidgetNumbers['nextMeal'] {
   const eaten = new Set((d.days[today]?.food ?? []).map(f => f.planMeal).filter(Boolean));
   const i = meals.findIndex((_, k) => !eaten.has(`${today}#${k}`));
   if (i < 0) return 'done';
-  return { slot: meals[i].slot, idea: meals[i].idea, kcal: meals[i].kcal };
+  return { slot: meals[i].slot, idea: mealNameKey(meals[i]), kcal: meals[i].kcal };
 }
 
 export function widgetNumbers(d: Data, now = Date.now()): WidgetNumbers {

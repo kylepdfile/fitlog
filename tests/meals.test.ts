@@ -239,3 +239,28 @@ test('Make my own meals: meals go in the right order, the numbers add up, and th
   assert.deepEqual(next.days, plan.days);
   assert.equal(next.own, true);
 });
+
+test('A meal never says a food it doesn’t have (“Chicken, rice and broccoli” without vegetables)', async () => {
+  const { mealNameKey, OTHER_NAMES } = await import('@/plan/mealNames');
+  const en = (await import('@/i18n/en')).default;
+  const names = en.planMaker.idea;
+  for (const key of OTHER_NAMES) assert.ok(names[key], `no words for ${key}`);
+  // Someone who eats chicken and rice but didn't tick vegetables: no broccoli, and the name says so.
+  const noVeg: MealAnswers = { foods: ['chicken', 'rice', 'eggs', 'oats', 'fruit', 'dairy'], meals: [], avoid: [], pattern: 'three' };
+  const withVeg: MealAnswers = { ...noVeg, foods: [...noVeg.foods, 'veg'] };
+  const find = (a: MealAnswers) => buildMealPlan(a, 2400).days.flat().find(m => m.idea === 'chickenRice');
+  const plain = find(noVeg);
+  const full = find(withVeg);
+  assert.ok(plain && full, 'chicken and rice is in both plans');
+  assert.ok(!plain.items.some(it => it.food === 'broccoli'));
+  assert.equal(names[mealNameKey(plain)], 'Chicken and rice');
+  assert.equal(names[mealNameKey(full)], 'Chicken, rice and broccoli');
+  // Fish: with vegetables, with potatoes only, or on its own.
+  const fish = (foods: string[]): PlanMeal => withTotals({ idea: 'fishVeg', slot: 'dinner', items: foods.map(food => ({ food, g: 100 })), kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  assert.equal(names[mealNameKey(fish(['fish', 'potato', 'veg']))], 'Fish with vegetables');
+  assert.equal(names[mealNameKey(fish(['fish', 'veg']))], 'Fish with vegetables');
+  assert.equal(names[mealNameKey(fish(['fish', 'potato']))], 'Fish and potatoes');
+  assert.equal(names[mealNameKey(fish(['fish']))], 'Fish fillet');
+  // Every other meal keeps its own name.
+  assert.equal(mealNameKey({ idea: 'stewRice', items: [] }), 'stewRice');
+});

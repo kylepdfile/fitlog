@@ -439,6 +439,9 @@ const en = {
       tunaPotato: 'Potato with tuna', pastaVeg: 'Pasta with vegetables', chickenCurry: 'Chicken curry with rice', pastaMince: 'Pasta with mince',
       stewPap: 'Beef stew with pap', stewRice: 'Beef stew with rice', burger: 'Home burger', stirFry: 'Chicken stir-fry', pizza: 'Home pizza',
       fishVeg: 'Fish with vegetables', steak: 'Steak with potatoes', chickenPap: 'Chicken, pap and chakalaka', chickenRice: 'Chicken, rice and broccoli',
+      // The same meals without the food in their name (src/plan/mealNames.ts)
+      chickenRiceOnly: 'Chicken and rice', chickenPapOnly: 'Chicken and pap', cheeseSandwichOnly: 'Cheese sandwich', yoghurtOnly: 'Yoghurt',
+      fishPotato: 'Fish and potatoes', fishOnly: 'Fish fillet',
       chickenPotato: 'Roast chicken and potatoes', lentilCurry: 'Lentil curry with rice', omelette: 'Vegetable omelette', yoghurtFruit: 'Yoghurt and fruit',
       apple: 'An apple', banana: 'A banana', peanuts: 'Peanuts', boiledEggs: 'Two boiled eggs', biltong: 'Biltong', jerky: 'Beef jerky', cheeseApple: 'Cheese and an apple',
       fruitBowl: 'Fruit bowl', oatsPlain: 'Oats porridge', scrambledEggs: 'Scrambled eggs', eggFriedRice: 'Egg fried rice', chickenPasta: 'Chicken pasta', tunaPasta: 'Tuna pasta', papEggs: 'Pap and eggs', nutsBanana: 'Peanuts and a banana', cheeseToast: 'Cheese on toast', avoSnack: 'Avocado on a slice of toast',
