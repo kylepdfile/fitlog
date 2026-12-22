@@ -33,7 +33,10 @@ const KIT: { v: HomeKit; photo: PlanPhoto }[] = [
   { v: 'rope', photo: 'rope' },
   { v: 'cardio', photo: 'treadmill' },
 ];
-const AVOID: FoodAvoid[] = ['vegetarian', 'noPork', 'noFish', 'noDairy', 'halal'];
+const DIETS: FoodAvoid[] = ['vegetarian', 'halal'];
+const LEAVE_OUT: FoodAvoid[] = ['noPork', 'noFish', 'noDairy'];
+/** Leave-out choices a diet already covers: vegetarians eat no pork or fish, halal means no pork. */
+const COVERED: Partial<Record<FoodAvoid, FoodAvoid[]>> = { vegetarian: ['noPork', 'noFish'], halal: ['noPork'] };
 const PATTERNS: { v: EatPattern; photo: PlanPhoto }[] = [
   { v: 'three', photo: 'plate' },
   { v: 'snacks', photo: 'snack' },
@@ -109,15 +112,42 @@ export function WhenQuestions({ draft, onChange }: { draft: WorkoutDraft; onChan
   );
 }
 
-/** "Anything you don't eat?" as small tick chips. */
-export function AvoidChips({ avoid, onChange }: { avoid: FoodAvoid[]; onChange: (v: FoodAvoid[]) => void }) {
+/** What you don't eat, as two clear questions: a diet you follow (vegetarian, halal) with a line
+ *  saying what it leaves out, then anything else. Choices the picked diet already covers are hidden. */
+export function AvoidQuestions({ avoid, onChange }: { avoid: FoodAvoid[]; onChange: (v: FoodAvoid[]) => void }) {
+  const { t } = useTranslation();
+  const diets = DIETS.filter(v => avoid.includes(v));
+  const covered = new Set(diets.flatMap(d => COVERED[d] ?? []));
+  const more = LEAVE_OUT.filter(v => !covered.has(v));
+  const note = diets.includes('vegetarian') ? 'vegetarian' : diets.includes('halal') ? 'halal' : null;
+  return (
+    <>
+      <QTitle>{t('planMaker.dietQ')}</QTitle>
+      <View style={[st.chips, note ? { marginBottom: space.xs } : null]}>
+        <Chip label={t('planMaker.dietNone')} on={!diets.length} onPress={() => onChange(avoid.filter(v => !DIETS.includes(v)))} />
+        {DIETS.map(v => (
+          <Chip key={v} label={t(`planMaker.avoid.${v}`)} on={avoid.includes(v)} onPress={() => onChange(toggle(avoid, v))} />
+        ))}
+      </View>
+      {note ? <Text style={[planPageStyles.note, { marginBottom: space.md }]}>{t(`planMaker.dietNote.${note}`)}</Text> : null}
+      <QTitle>{t('planMaker.avoidQ')}</QTitle>
+      <View style={st.chips}>
+        <Chip label={t('planMaker.avoidNone')} on={!more.some(v => avoid.includes(v))} onPress={() => onChange(avoid.filter(v => !LEAVE_OUT.includes(v)))} />
+        {more.map(v => (
+          <Chip key={v} label={t(`planMaker.avoid.${v}`)} on={avoid.includes(v)} onPress={() => onChange(toggle(avoid, v))} />
+        ))}
+      </View>
+    </>
+  );
+}
+
+/** Shown above the food questions: the meal plan is a starting point, not a cage. */
+export function InControlNote() {
   const { t } = useTranslation();
   return (
-    <View style={st.chips}>
-      <Chip label={t('planMaker.avoidNone')} on={!avoid.length} onPress={() => onChange([])} />
-      {AVOID.map(v => (
-        <Chip key={v} label={t(`planMaker.avoid.${v}`)} on={avoid.includes(v)} onPress={() => onChange(toggle(avoid, v))} />
-      ))}
+    <View style={st.note}>
+      <Icon name="edit" size={18} color={colors.text} />
+      <Text style={st.noteText}>{t('planMaker.inControl')}</Text>
     </View>
   );
 }
@@ -205,6 +235,8 @@ const st = StyleSheet.create({
   chip: { minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', backgroundColor: 'rgba(15,17,21,0.55)', justifyContent: 'center' },
   chipOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
   chipText: { color: colors.text, fontWeight: '600', fontSize: font.small + 1, textAlign: 'center' },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, marginBottom: space.md },
+  noteText: { flex: 1, color: colors.text, fontSize: font.small + 1, lineHeight: 20 },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, marginBottom: space.sm },
   optionOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
   optionTitle: { color: colors.text, fontSize: font.title, fontWeight: '800' },

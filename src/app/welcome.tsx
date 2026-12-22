@@ -14,7 +14,7 @@ import { Choice, Chips, QuestionBox } from '@/components/Choice';
 import { Icon } from '@/components/Icon';
 import { PlanGraph } from '@/components/PlanGraph';
 import { QTitle } from '@/components/PlanPhotos';
-import { AvoidChips, FoodGrid, KitGrid, MealGrid, PatternChoices, WhenQuestions, WhereCards } from '@/components/PlanQuestions';
+import { AvoidQuestions, FoodGrid, InControlNote, KitGrid, MealGrid, PatternChoices, WhenQuestions, WhereCards } from '@/components/PlanQuestions';
 import { MealWeek, usePlanWords, WorkoutWeek } from '@/components/PlanSummary';
 import { Button, Field, NumberInput, toast } from '@/components/ui';
 import { deviceRegion } from '@/food/region';
@@ -182,8 +182,8 @@ export default function Welcome() {
               {step === 'foods' && (
                 <>
                   <Title title={t('planMaker.foodsQ')} sub={t('planMaker.foodsSub')} />
-                  <QTitle>{t('planMaker.avoidQ')}</QTitle>
-                  <AvoidChips avoid={m.avoid} onChange={avoid => setM(x => withAvoid(x, avoid))} />
+                  <InControlNote />
+                  <AvoidQuestions avoid={m.avoid} onChange={avoid => setM(x => withAvoid(x, avoid))} />
                   <QTitle>{t('planMaker.likeTitle')}</QTitle>
                   <FoodGrid foods={m.foods} avoid={m.avoid} region={m.region} onChange={foods => setM(x => ({ ...x, foods }))} />
                 </>

@@ -1,4 +1,4 @@
-// MAKE MY MEAL PLAN: say what you don't eat and tick the foods and meals you like (with real
+// MAKE MY MEAL PLAN: say your diet and what you don't eat, tick the foods and meals you like (with real
 // photos), then how you like to eat. Then 7 days of meals that add up to your daily food goal.
 // (New users answer these inside the welcome questions; this screen changes the meal plan later.)
 import { router } from 'expo-router';
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { planPageStyles, QTitle, QuestionPage, Thumb } from '@/components/PlanPhotos';
-import { AvoidChips, FoodGrid, MealGrid, PatternChoices } from '@/components/PlanQuestions';
+import { AvoidQuestions, FoodGrid, InControlNote, MealGrid, PatternChoices } from '@/components/PlanQuestions';
 import { MealWeek } from '@/components/PlanSummary';
 import { Button, toast } from '@/components/ui';
 import { deviceRegion } from '@/food/region';
@@ -42,8 +42,8 @@ export default function MealSetup() {
         sub={t('planMaker.foodsSub')}
         onBack={back}
         buttons={<Button title={t('planMaker.next')} style={planPageStyles.bigBtn} onPress={() => (a.foods.length >= 3 ? setStep(1) : toast(t('planMaker.pickFoods')))} />}>
-        <QTitle>{t('planMaker.avoidQ')}</QTitle>
-        <AvoidChips avoid={a.avoid} onChange={avoid => setA(x => withAvoid(x, avoid))} />
+        <InControlNote />
+        <AvoidQuestions avoid={a.avoid} onChange={avoid => setA(x => withAvoid(x, avoid))} />
         <QTitle>{t('planMaker.likeTitle')}</QTitle>
         <FoodGrid foods={a.foods} avoid={a.avoid} region={a.region} onChange={foods => setA(x => ({ ...x, foods }))} />
       </QuestionPage>
