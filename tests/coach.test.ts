@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { commonById } from '@/food/common';
-import { addCoachSnack, coachDay, KCAL_NEAR, lessOf, PROTEIN_NEAR, shrinkMeal, takeSuggestion, trimFood, type Coach } from '@/plan/coach';
+import { addCoachSnack, aimProtein, coachDay, KCAL_NEAR, lessOf, PROTEIN_NEAR, shrinkMeal, takeSuggestion, trimFood, type Coach } from '@/plan/coach';
 import { buildMealPlan, dayTotals, FOOD_LIKES, withTotals } from '@/plan/mealPlan';
 import type { FoodAvoid, FoodLike, Meal, MealItem, PlanMeal } from '@/store/types';
 
@@ -241,4 +241,56 @@ test('For 2,000 different people: suggestions are foods they eat, in normal amou
   assert.ok(over <= tips * 3 * 0.05, `${over} of ${tips * 3} suggestions left the day over`);
   assert.ok(ownTips > 200 && ownOver <= ownTips * 3 * 0.05, `own: ${ownOver} of ${ownTips * 3} suggestions left the day over`);
   console.log(`  coach: ${tips} days short on protein; over after adding: ${over} of ${tips * 3}, own meals ${ownOver} of ${ownTips * 3}`);
+});
+
+test('Meal plans the app makes aim for the protein goal, and still fit the food goal', () => {
+  const r = rng(11);
+  const AVOID: FoodAvoid[] = ['vegetarian', 'noPork', 'noFish', 'noDairy', 'halal'];
+  const regions = ['ZA', 'US', 'GB', 'IN', null];
+  const patterns = ['three', 'snacks', 'five'] as const;
+  let days = 0;
+  let shortBefore = 0;
+  let short = 0;
+  let farShort = 0;
+  let offBefore = 0;
+  let off = 0;
+  for (let n = 0; n < 600; n++) {
+    const foods = FOOD_LIKES.map(f => f.v).filter(() => r() < 0.5);
+    const avoid = AVOID.filter(() => r() < 0.2);
+    const pattern = patterns[n % 3];
+    const answers = { foods: foods.length >= 3 ? foods : FOOD_LIKES.slice(0, 4).map(f => f.v), meals: [], avoid, pattern, region: regions[Math.floor(r() * regions.length)] };
+    const kg = 50 + Math.floor(r() * 80);
+    const proteinGoal = Math.round((kg * 1.6) / 5) * 5;
+    const kcal = Math.min(3600, Math.max(1200, Math.round(kg * (22 + r() * 12))));
+    const before = buildMealPlan(answers, kcal);
+    const after = aimProtein(before, proteinGoal);
+    after.days.forEach((day, d) => {
+      const was = dayTotals(before.days[d]);
+      const now = dayTotals(day);
+      days++;
+      if (was.protein < proteinGoal * 0.95) shortBefore++;
+      if (now.protein < proteinGoal * 0.95) short++;
+      if (now.protein < proteinGoal * 0.7) farShort++;
+      if (Math.abs(was.kcal - kcal) > kcal * 0.05) offBefore++;
+      if (Math.abs(now.kcal - kcal) > kcal * 0.05) off++;
+      assert.ok(now.protein >= was.protein, 'a day lost protein');
+      // 3 meals a day stays 3 meals: the protein goes in a meal, not a snack.
+      if (pattern === 'three') assert.equal(day.length, before.days[d].length, 'a 3-meal day got a snack');
+      for (const m of day) {
+        assert.ok(!m.custom, 'the app made it, so it is not marked as made by hand');
+        for (const it of m.items) {
+          if (avoid.includes('vegetarian')) assert.ok(!['chicken-breast', 'tuna', 'biltong'].includes(it.food), `vegetarian got ${it.food}`);
+          if (avoid.includes('noDairy')) assert.ok(!['greek-yoghurt', 'cottage-cheese'].includes(it.food) && (it.food !== 'shake' || answers.foods.includes('shake')), `no milk got ${it.food}`);
+        }
+      }
+    });
+  }
+  console.log(`under 95% of the protein goal: ${shortBefore} of ${days} days before, ${short} now (under 70%: ${farShort}); food off by 5%: ${offBefore} before, ${off} now`);
+  assert.ok(short <= days * 0.05, `${short} of ${days} days still short on protein`);
+  // Still far off: only days where nothing fits (a 1,200 kcal vegetarian day with pizza for dinner).
+  assert.ok(farShort <= days * 0.005, `${farShort} days under 70%`);
+  assert.ok(off <= offBefore, 'more days off their food goal than before');
+  // Plans people make themselves are theirs: never changed.
+  const own = { ...buildMealPlan({ foods: ['oats', 'rice'], meals: [], avoid: [], pattern: 'three' }, 2000), own: true };
+  assert.equal(aimProtein(own, 150), own);
 });

@@ -14,6 +14,7 @@ import { deviceRegion } from '@/food/region';
 import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { kgTo } from '@/lib/util';
+import { aimProtein } from '@/plan/coach';
 import { buildMealPlan } from '@/plan/mealPlan';
 import { withAvoid } from '@/plan/onboarding';
 import { makePlan } from '@/plan/planMath';
@@ -26,6 +27,7 @@ export default function MealSetup() {
   const energy = useEnergy();
   const saved = useApp(s => s.mealPlan?.answers);
   const kcal = useApp(s => s.settings.calorieGoal);
+  const proteinGoal = useApp(s => s.settings.proteinGoal);
   const profile = useApp(s => s.profile);
   const weightUnit = useApp(s => s.settings.weightUnit);
   const [a, setA] = useState<MealAnswers>(() => ({ ...(saved ?? { foods: [], meals: [], avoid: [], pattern: 'snacks' }), region: deviceRegion() }));
@@ -67,7 +69,7 @@ export default function MealSetup() {
   }
 
   // ---------- The plan ----------
-  const plan = buildMealPlan(a, kcal);
+  const plan = aimProtein(buildMealPlan(a, kcal), proteinGoal);
   const goalDate = profile ? makePlan(profile).goalDate : undefined;
   const targetText =
     goalDate && profile?.goalKg !== undefined

@@ -13,8 +13,8 @@
 // the coach says what it changed.
 // The protein goal comes from the plan (1.6 g per kg of body weight).
 import { commonById, suggestFor } from '@/food/common';
-import type { FoodAvoid, FoodLike, MealAnswers, MealItem, PlanMeal } from '@/store/types';
-import { dayTotals, itemInfo, itemStep, stepItem, withTotals } from './mealPlan';
+import type { FoodAvoid, FoodLike, MealAnswers, MealItem, MealPlan, PlanMeal } from '@/store/types';
+import { addItem, dayTotals, itemInfo, itemStep, stepItem, withTotals } from './mealPlan';
 import type { PlanPhoto } from './photos';
 
 /** Off the food goal by more than this share: the coach says so. */
@@ -268,4 +268,59 @@ export function lessOf(before: PlanMeal[], after: PlanMeal[]): { less: string[];
     .filter(x => x.by > 1)
     .sort((a, b) => b.by - a.by);
   return { less: cut.filter(x => x.left > 0).map(x => x.name), gone: cut.filter(x => x.left <= 0).map(x => x.name) };
+}
+
+/**
+ * A plan the app made, with each day brought up to the protein goal the way the coach would do it: a protein
+ * food added (a shake, eggs, yoghurt, chicken...) and a bit less of the foods lowest in protein, so the day
+ * stays on its food goal. The foods take turns over the week, so it isn't the same snack every day. People who
+ * want just 3 meals get no snack: the food goes in a meal (shakes, eggs and yoghurt with breakfast, chicken,
+ * fish or tofu with the meal lowest in protein).
+ */
+export function aimProtein(plan: MealPlan, proteinGoal: number): MealPlan {
+  if (!(proteinGoal > 0) || plan.own) return plan;
+  const none = new Set<number>();
+  const days = plan.days.map((day, d) => {
+    let out = day;
+    let filled = -1; // the meal the first protein food went in: the next one goes in another
+    for (let round = 0; round < 2; round++) {
+      const tip = coachDay(out, plan.kcal, proteinGoal, plan.answers, none, false);
+      if (tip?.kind !== 'protein' || !tip.options.length) break;
+      // The foods in turns; one that would push the day off its food goal is skipped.
+      const off = (ms: PlanMeal[]) => Math.max(0, Math.abs(dayTotals(ms).kcal - plan.kcal) - plan.kcal * KCAL_NEAR);
+      // Shakes only for people who said they have them (like the plan maker); foods they like first.
+      const likes = (o: CoachOption) => plan.answers.foods.includes(PROTEIN.find(x => x.food === o.item.food)?.like as FoodLike);
+      const opts = tip.options.filter(o => o.item.food !== 'shake' || likes(o)).sort((x, y) => +likes(y) - +likes(x));
+      const liked = opts.filter(likes).length || opts.length;
+      let took: PlanMeal[] | null = null;
+      for (let k = 0; k < opts.length && !took; k++) {
+        const o = opts[k < liked ? (d + round + k) % liked : k];
+        const next = takeSuggestion(out, o, plan.kcal, none, false);
+        const at = next.findIndex(m => m.custom && m.slot === 'snack' && m.idea === o.idea && m.items.length === 1 && m.items[0].food === o.item.food);
+        if (at < 0 || off(next) > off(out)) continue;
+        took = next.map((m, i) => (i === at ? { ...m, custom: undefined } : m)); // made by the app, not by hand
+        if (plan.answers.pattern === 'three') ({ meals: took, to: filled } = intoMeal(took, at, filled));
+      }
+      if (!took) break;
+      out = took;
+    }
+    return out;
+  });
+  return { ...plan, days };
+}
+
+const WITH_BREAKFAST = new Set<Group>(['shake', 'egg', 'dairy']);
+
+/** The snack at `at` put into a meal instead (same day totals), not the meal at `not`. Says which meal (its
+ *  place once the snack is gone). */
+function intoMeal(meals: PlanMeal[], at: number, not: number): { meals: PlanMeal[]; to: number } {
+  const item = meals[at].items[0];
+  const group = PROTEIN.find(x => x.food === item.food)?.group;
+  const place = (i: number) => (i > at ? i - 1 : i);
+  const mains = meals.map((m, i) => ({ m, i })).filter(x => x.m.slot !== 'snack' && !x.m.custom && place(x.i) !== not);
+  const breakfast = mains.find(x => x.m.slot === 'breakfast');
+  const lowest = mains.filter(x => x.m.slot !== 'breakfast').sort((a, b) => proteinShare(a.m) - proteinShare(b.m))[0];
+  const to = (group && WITH_BREAKFAST.has(group) ? breakfast ?? lowest : lowest ?? breakfast)?.i;
+  if (to === undefined) return { meals, to: not };
+  return { meals: meals.map((m, i) => (i === to ? withTotals({ ...m, items: addItem(m.items, item) }) : m)).filter((_, i) => i !== at), to: place(to) };
 }

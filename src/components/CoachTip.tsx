@@ -1,7 +1,7 @@
 // THE COACH on a day of the meal plan: one tip at a time, with a fix that takes one tap (the maths is in
 // src/plan/coach.ts). Short on protein: foods to add, a protein shake first. Too much food: a bit less of
 // the foods it names (rice, oats...), the meals made to fit, or a meal made smaller. Too little: the meals
-// made to fit, or a snack to add. All good: a short "this day hits your goals". After a tap it says what
+// made to fit, or a snack to add. All good: a short "eat all these meals and you'll hit your goals". After a tap it says what
 // changed. Shown on Today, on each day in Plans, and while making your own meals.
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

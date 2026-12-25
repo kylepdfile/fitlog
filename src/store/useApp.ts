@@ -8,6 +8,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
 import { dayKey, uid } from '@/lib/util';
+import { aimProtein } from '@/plan/coach';
 import { rebuildMealPlan, withTotals } from '@/plan/mealPlan';
 import { planGoalUpdate } from '@/plan/planGoal';
 import { makePlan } from '@/plan/planMath';
@@ -539,7 +540,7 @@ export const useApp = create<AppState>()(
           // While the goal follows the maths, remember the change so the maths keeps it.
           if (st.autoKcal === old && s.profile) { st.autoKcal = next; st.kcalAdjust = next - makePlan(s.profile).kcal; }
           st.calorieGoal = next;
-          if (s.mealPlan && s.mealPlan.kcal === old) { s.mealPlan = rebuildMealPlan(s.mealPlan, next); touch(s, 'mealPlan'); }
+          if (s.mealPlan && s.mealPlan.kcal === old) { s.mealPlan = aimProtein(rebuildMealPlan(s.mealPlan, next), st.proteinGoal); touch(s, 'mealPlan'); }
         }
         if (moreSteps) st.stepGoal = Math.min(30_000, st.stepGoal + moreSteps);
         touch(s, 'settings');

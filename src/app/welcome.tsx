@@ -22,6 +22,7 @@ import { deviceLocale } from '@/i18n';
 import { useEnergy } from '@/lib/names';
 import { dayKey, fmtInt, kgTo, LB_PER_KG, toKg, uid } from '@/lib/util';
 import { PhotoBackground } from '@/look/backgrounds';
+import { aimProtein } from '@/plan/coach';
 import { buildMealPlan, rebuildMealPlan } from '@/plan/mealPlan';
 import { paceOptions, sameMealAnswers, sameWorkoutAnswers, trainingPart, withAvoid, workoutAnswersOf, workoutDraftFrom, type WorkoutDraft } from '@/plan/onboarding';
 import { healthyMinKg, makePlan, type PersonalPlan } from '@/plan/planMath';
@@ -442,7 +443,7 @@ function NewPlan({ answers, work, meals, createdAt, onPace, onChange }: { answer
   let n = 0;
   const workout = keepWorkout ? { plan: oldWorkout!, cardioPct: oldWorkout!.made!.cardioPct } : buildWorkoutPlan(workAnswers, profile.goal, words, () => `${planId}-${n++}`);
   const keepMeals = !!oldMeals && !oldMeals.own && sameMealAnswers(oldMeals.answers, meals);
-  const mealPlan = keepMeals ? (oldMeals!.kcal === plan.kcal ? oldMeals! : rebuildMealPlan(oldMeals!, plan.kcal)) : buildMealPlan(meals, plan.kcal);
+  const mealPlan = keepMeals ? (oldMeals!.kcal === plan.kcal ? oldMeals! : aimProtein(rebuildMealPlan(oldMeals!, plan.kcal), plan.proteinG)) : aimProtein(buildMealPlan(meals, plan.kcal), plan.proteinG);
   const replaces = !!oldWorkout && !keepWorkout ? (!!oldMeals && !keepMeals ? 'replaces' : 'replacesWorkout') : !!oldMeals && !keepMeals ? 'replacesMeals' : null;
 
   const start = () => {
