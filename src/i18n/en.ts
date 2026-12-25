@@ -330,7 +330,7 @@ const en = {
     createAndAdd: 'Save and add it',
     cantFind: "Can't find it?",
     wholeDay: 'Your whole day with this change',
-    dayFood: '{{food}} of {{goal}}',
+    dayFood: 'Planned: {{food}} of {{goal}}',
     dayProtein: '{{g}} of {{goal}} g protein',
     reset: 'Start again from the plan',
     save: 'Save {{meal}}',
