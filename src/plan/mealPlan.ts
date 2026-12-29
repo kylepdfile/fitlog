@@ -3,7 +3,7 @@
 // (the number on the welcome graph). Meals are built from FitLog's everyday foods, so
 // "I ate it" can add them to the food diary with real numbers.
 import { commonById, commonToFood, SOUTHERN_AFRICA } from '@/food/common';
-import type { EatPattern, FoodAvoid, FoodItem, FoodLike, Meal, MealAnswers, MealLike, MealPlan, Per100, MealItem, PlanMeal } from '@/store/types';
+import type { EatPattern, FoodAvoid, FoodItem, FoodLike, Meal, MealAnswers, MealLike, MealPlan, Per100, MealItem, MyMeal, PlanMeal } from '@/store/types';
 import type { PlanPhoto } from './photos';
 
 type Slot = 'b' | 'l' | 'd' | 's';
@@ -538,6 +538,27 @@ export function addItem(items: MealItem[], add: MealItem): MealItem[] {
   const same = items.findIndex(it => (add.own ? it.own?.name === add.own.name && !!it.own.each === !!add.own.each : !it.own && it.food === add.food));
   if (same < 0) return [...items, add];
   return items.map((it, i) => (i === same ? { ...it, g: it.g + add.g } : it));
+}
+
+/**
+ * A meal they saved (Add food > My meals) as a meal in the plan: its name, and its foods in the amounts they
+ * saved. Foods with numbers per 100 g keep them (so − and + work in grams); foods typed in by hand count as
+ * one portion. It's theirs, so the app never resizes it.
+ */
+export function fromMyMeal(m: Pick<MyMeal, 'name' | 'items'>, slot: Meal): PlanMeal {
+  const items: MealItem[] = m.items.map(p => {
+    const name = p.brand ? `${p.name} (${p.brand})` : p.name;
+    if (p.per100?.kcal && p.amount) return { food: 'own', g: p.amount, own: { name, unit: p.unit ?? 'g', per100: p.per100 } };
+    return { food: 'own', g: 1, own: { name, each: { kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat } } };
+  });
+  return withTotals({ idea: 'own', name: m.name, slot, items, kcal: 0, protein: 0, carbs: 0, fat: 0, custom: true });
+}
+
+/** True when what they typed is in the meal's name or in one of its foods ("chicken", "rice"). */
+export function mealMatches(m: PlanMeal, name: string, term: string): boolean {
+  const q = term.trim().toLowerCase();
+  if (!q) return true;
+  return [name, ...m.items.map(it => itemInfo(it).name)].some(s => s.toLowerCase().includes(q));
 }
 
 const LETTER: Record<Meal, Slot> = { breakfast: 'b', lunch: 'l', dinner: 'd', snack: 's' };

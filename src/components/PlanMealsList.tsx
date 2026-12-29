@@ -29,9 +29,9 @@ export function PlanMealsList({ day, isToday }: { day: number; isToday: boolean 
   const meals = plan.days[day] ?? [];
   const today = dayKey();
   const eaten = new Set(dayLog(days, today).food.map(f => f.planMeal).filter(Boolean));
-  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items' | 'name'>) => m.name ?? t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   // A meal of one food someone (or the coach) added is called by that food: "Greek yoghurt", not "My own meal".
-  const mealTitle = (m: (typeof meals)[number]) => (m.idea === 'own' && m.items.length === 1 ? itemInfo(m.items[0]).name : ideaName(m));
+  const mealTitle = (m: (typeof meals)[number]) => (m.idea === 'own' && !m.name && m.items.length === 1 ? itemInfo(m.items[0]).name : ideaName(m));
 
   const ate = (i: number) => {
     useApp.getState().addFoods(mealToFoods(meals[i], `${today}#${i}`));

@@ -85,7 +85,7 @@ export function MealWeek({ plan, kcal }: { plan: MealPlan; kcal: number }) {
   const [day, setDay] = useState(weekdayOf());
   const meals = plan.days[day] ?? [];
   const totals = dayTotals(meals);
-  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items' | 'name'>) => m.name ?? t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   return (
     <>
       <View style={st.dayChips}>

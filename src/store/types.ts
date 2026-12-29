@@ -130,6 +130,8 @@ export interface PlanMeal {
   fat?: number;
   /** Changed by hand in the meal editor: the app never resizes it to fit the day. */
   custom?: boolean;
+  /** The name they gave it (a meal they saved, like "Homemade steak and potatoes"): shown instead of the idea's. */
+  name?: string;
 }
 
 export interface MealPlan {

@@ -97,7 +97,7 @@ export default function MyMeals() {
   const meals = days[day];
   const dayName = weekdayName(day, 'long');
   const mealName = (m: PlanMeal) => t(`today.meals.${m.slot}`);
-  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items' | 'name'>) => m.name ?? t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   const editDay = (fn: (ms: PlanMeal[]) => PlanMeal[]) => setDays(ds => ds.map((ms, i) => (i === day ? fn(ms) : ms)));
   const setItems = (mi: number, items: MealItem[]) => editDay(ms => ms.map((m, k) => (k === mi ? withTotals({ ...m, items, custom: true }) : m)));
   const dayKcal = (ms: PlanMeal[]) => ms.reduce((s, m) => s + m.kcal, 0);
@@ -180,7 +180,7 @@ export default function MyMeals() {
                 <Text style={st.mealName}>{mealName(m)}</Text>
                 <Icon name="down" size={22} color={colors.text2} />
               </Pressable>
-              {m.idea !== 'own' && <Txt muted small>{ideaName(m)}</Txt>}
+              {(m.idea !== 'own' || !!m.name) && <Txt muted small>{ideaName(m)}</Txt>}
             </View>
             <Text style={st.mealKcal}>{energy.fmt(m.kcal)}</Text>
           </View>

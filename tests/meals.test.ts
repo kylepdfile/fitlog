@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { commonById } from '@/food/common';
-import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, itemAmount, mealItemsText, MEAL_LIKES, mealToFoods, nextMealSlot, ownMealPlan, rebuildMealPlan, setMealSlot, swapMeal, withTotals } from '@/plan/mealPlan';
+import { addItem, addOwnMeal, buildMealPlan, dayTotals, FOOD_LIKES, fromMyMeal, itemAmount, mealItemsText, MEAL_LIKES, mealMatches, mealToFoods, nextMealSlot, ownMealPlan, rebuildMealPlan, setMealSlot, swapMeal, withTotals } from '@/plan/mealPlan';
 import type { EatPattern, FoodAvoid, FoodLike, MealAnswers, MealLike, PlanMeal } from '@/store/types';
 
 // Kept separate from the app's own lists on purpose, so a mistake there gets caught here.
@@ -263,4 +263,36 @@ test('A meal never says a food it doesn’t have (“Chicken, rice and broccoli�
   assert.equal(names[mealNameKey(fish(['fish']))], 'Fish fillet');
   // Every other meal keeps its own name.
   assert.equal(mealNameKey({ idea: 'stewRice', items: [] }), 'stewRice');
+});
+
+test('A meal you saved can go in the meal plan: same name, same foods, same calories', () => {
+  // Like Kyle's: one food typed in by hand (600 kcal), and a scanned food with numbers per 100 g.
+  const saved = {
+    name: 'Homemade steak/potatoes',
+    items: [
+      { name: 'Steak and potatoes', kcal: 600, protein: 42 },
+      { name: 'Greek yoghurt', brand: 'Clover', kcal: 133, protein: 14.2, amount: 175, unit: 'g' as const, per100: { kcal: 76, protein: 8.1, carbs: 4, fat: 3 } },
+    ],
+  };
+  const m = fromMyMeal(saved, 'dinner');
+  assert.equal(m.name, 'Homemade steak/potatoes');
+  assert.equal(m.slot, 'dinner');
+  assert.equal(m.idea, 'own');
+  assert.ok(m.custom, "it's theirs: the app never resizes it");
+  assert.equal(itemAmount(m.items[0]), '1');
+  assert.equal(itemAmount(m.items[1]), '175 g');
+  assert.equal(mealItemsText(m), '1 × Steak and potatoes · 175 g Greek yoghurt (Clover)');
+  // "I ate it" logs the same calories as adding the saved meal on the Food screen.
+  assert.equal(m.kcal, 600 + 133);
+  assert.equal(mealToFoods(m, 'x').reduce((s, f) => s + f.kcal, 0), m.kcal);
+  assert.equal(m.protein, Math.round(42 + 14.2));
+
+  // The search finds meals by their name or by a food in them, big or small letters.
+  assert.ok(mealMatches(m, m.name!, 'steak'));
+  assert.ok(mealMatches(m, m.name!, 'YOGHURT'));
+  assert.ok(mealMatches(m, m.name!, '  '));
+  assert.ok(!mealMatches(m, m.name!, 'chicken'));
+  const curry = withTotals({ idea: 'chickenCurry', slot: 'dinner', items: [{ food: 'chicken-breast', g: 150 }, { food: 'rice', g: 160 }], kcal: 0, protein: 0 });
+  assert.ok(mealMatches(curry, 'Chicken curry with rice', 'rice'));
+  assert.ok(mealMatches(curry, 'Chicken curry with rice', 'curry'));
 });

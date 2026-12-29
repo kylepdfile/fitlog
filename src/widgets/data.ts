@@ -72,7 +72,7 @@ function nextMeal(d: Data, now: number): WidgetNumbers['nextMeal'] {
   const eaten = new Set((d.days[today]?.food ?? []).map(f => f.planMeal).filter(Boolean));
   const i = meals.findIndex((_, k) => !eaten.has(`${today}#${k}`));
   if (i < 0) return 'done';
-  return { slot: meals[i].slot, idea: mealNameKey(meals[i]), kcal: meals[i].kcal };
+  return { slot: meals[i].slot, idea: meals[i].name ?? mealNameKey(meals[i]), kcal: meals[i].kcal };
 }
 
 export function widgetNumbers(d: Data, now = Date.now()): WidgetNumbers {

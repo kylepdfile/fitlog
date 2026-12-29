@@ -1,6 +1,7 @@
 // Change one meal of the meal plan: make it exactly what you want (more or less of each food, take
-// foods out, add any food), or pick another ready-made meal. Shows the meal's numbers and the whole
-// day against the goal as you go, with warnings when it's too much or too little.
+// foods out, add any food), or pick another meal: one they saved (My meals) or a ready-made one, with a
+// search. Shows the meal's numbers and the whole day against the goal as you go, with warnings when it's
+// too much or too little.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,12 +13,14 @@ import {
   addItem,
   dayChecks,
   fitOtherMeals,
+  fromMyMeal,
   ideaPhoto,
   ideasFor,
   itemAmount,
   itemInfo,
   kcalForMeal,
   mealItemsText,
+  mealMatches,
   sizeIdea,
   stepItem,
   withTotals,
@@ -29,7 +32,7 @@ import { DayBar, DayWarnings } from './DayCheck';
 import { FoodSearch, type FoodChoice } from './FoodSearch';
 import { Icon } from './Icon';
 import { Thumb } from './PlanPhotos';
-import { Button, IconButton, Tag, toast } from './ui';
+import { Button, IconButton, Input, Tag, toast } from './ui';
 
 export function MealEditor({ day, index, eaten, onClose }: { day: number; index: number; eaten: Set<number>; onClose: () => void }) {
   const { t } = useTranslation();
@@ -42,9 +45,11 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
   const [draft, setDraft] = useState<PlanMeal[]>(start);
   const [tab, setTab] = useState<'edit' | 'pick'>('edit');
   const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
+  const myMeals = useApp(s => s.myMeals);
 
   const meal = draft[index];
-  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items'>) => t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
+  const ideaName = (m: Pick<PlanMeal, 'idea' | 'items' | 'name'>) => m.name ?? t('planMaker.idea', { returnObjects: true })[mealNameKey(m)] ?? m.idea;
   const slotName = meal ? t(`today.meals.${meal.slot}`) : '';
   const goal = plan?.kcal ?? 0;
 
@@ -61,10 +66,25 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
 
   if (!plan || !meal) return null;
 
+  // Pick another meal: the meals they saved first (as they saved them), then the ready-made ones. The search
+  // looks in the names and the foods.
+  type Row = { kind: 'head'; key: string; text: string; hint?: string } | { kind: 'meal'; key: string; m: PlanMeal; mine: boolean };
+  const mine = myMeals.map(x => ({ id: x.id, m: fromMyMeal(x, meal.slot) })).filter(x => mealMatches(x.m, ideaName(x.m), q));
+  const others = ideas.filter(m => mealMatches(m, ideaName(m), q));
+  const rows: Row[] = [];
+  if (mine.length || (!q.trim() && !myMeals.length)) {
+    rows.push({ kind: 'head', key: 'h-mine', text: t('mealEdit.myMeals'), hint: myMeals.length ? undefined : t('mealEdit.myMealsHint') });
+    rows.push(...mine.map(x => ({ kind: 'meal' as const, key: `mine:${x.id}`, m: x.m, mine: true })));
+  }
+  if (others.length) {
+    rows.push({ kind: 'head', key: 'h-ideas', text: t('mealEdit.mealIdeas') });
+    rows.push(...others.map(m => ({ kind: 'meal' as const, key: m.idea, m, mine: false })));
+  }
+
   /** Change this meal's foods by hand: from now on it's "your way" and the app won't resize it. */
   const change = (items: MealItem[]) => setDraft(d => d.map((m, i) => (i === index ? withTotals({ ...m, items, custom: true }) : m)));
   const pick = (m: PlanMeal) => {
-    setDraft(d => d.map((x, i) => (i === index ? { ...m, custom: false } : x)));
+    setDraft(d => d.map((x, i) => (i === index ? { ...m, custom: !!m.custom } : x)));
     setTab('edit');
   };
   const fit = () => {
@@ -111,26 +131,41 @@ export function MealEditor({ day, index, eaten, onClose }: { day: number; index:
               </View>
 
               {tab === 'pick' ? (
-                <FlatList
-                  data={ideas}
-                  keyExtractor={m => m.idea}
-                  ListHeaderComponent={<Text style={[st.muted, { marginBottom: space.sm }]}>{t('mealEdit.pickHint')}</Text>}
-                  renderItem={({ item: m }) => {
-                    const on = m.idea === meal.idea && !meal.custom;
-                    return (
-                      <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pick(m)} style={[st.idea, on && st.ideaOn]}>
-                        <Thumb photo={ideaPhoto(m.idea)} size={52} />
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={st.name}>{ideaName(m)}</Text>
-                          <Text style={st.muted} numberOfLines={2}>
-                            {mealItemsText(m)}
-                          </Text>
-                          <Text style={st.muted}>{t('mealEdit.kcalProtein', { food: energy.fmt(m.kcal), g: m.protein })}</Text>
-                        </View>
-                      </Pressable>
-                    );
-                  }}
-                />
+                <>
+                  <Input value={q} onChangeText={setQ} placeholder={t('mealEdit.searchMeals')} accessibilityLabel={t('mealEdit.searchMeals')} autoCorrect={false} style={{ marginBottom: space.sm }} />
+                  <FlatList
+                    data={rows}
+                    keyExtractor={r => r.key}
+                    keyboardShouldPersistTaps="handled"
+                    ListHeaderComponent={q.trim() ? undefined : <Text style={st.muted}>{t('mealEdit.pickHint')}</Text>}
+                    ListEmptyComponent={<Text style={st.empty}>{t('mealEdit.noMatch')}</Text>}
+                    renderItem={({ item: r }) => {
+                      if (r.kind === 'head')
+                        return (
+                          <View style={st.sectionHead}>
+                            <Text style={st.section} accessibilityRole="header">
+                              {r.text}
+                            </Text>
+                            {r.hint && <Text style={st.muted}>{r.hint}</Text>}
+                          </View>
+                        );
+                      const m = r.m;
+                      const on = r.mine ? meal.name === m.name : m.idea === meal.idea && !meal.custom && !meal.name;
+                      return (
+                        <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pick(m)} style={[st.idea, on && st.ideaOn]}>
+                          <Thumb photo={ideaPhoto(m.idea)} size={52} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={st.name}>{ideaName(m)}</Text>
+                            <Text style={st.muted} numberOfLines={2}>
+                              {mealItemsText(m)}
+                            </Text>
+                            <Text style={st.muted}>{t('mealEdit.kcalProtein', { food: energy.fmt(m.kcal), g: m.protein })}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    }}
+                  />
+                </>
               ) : (
                 <ScrollView keyboardShouldPersistTaps="handled">
                   <View style={st.mealHead}>
@@ -220,6 +255,9 @@ const st = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.surface2, borderRadius: radius.md, paddingVertical: space.sm, alignItems: 'center' },
   macroNum: { color: colors.text, fontSize: font.title, fontWeight: '800' },
   label: { color: colors.text2, fontSize: font.small, fontWeight: '700', marginTop: space.md, marginBottom: space.xs },
+  sectionHead: { marginTop: space.md, marginBottom: space.sm },
+  section: { color: colors.text, fontSize: font.body + 1, fontWeight: '800' },
+  empty: { color: colors.text2, fontSize: font.small, textAlign: 'center', padding: space.lg },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: radius.md },
   stepBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
