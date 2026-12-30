@@ -1401,7 +1401,8 @@ const en = {
     water: 'Water',
     waterReached: 'Goal reached',
     addWater: 'Add a glass of water, {{ml}} ml',
-    nextMeal: 'Next · {{slot}}',
+    nextMeal: 'Next · {{slot}} · {{kcal}}',
+    nextMealShort: '{{slot}} · {{kcal}}', // when the full line doesn't fit
     meals: 'Meals',
     allEaten: 'All eaten today',
     noPlan: 'No meal plan yet',

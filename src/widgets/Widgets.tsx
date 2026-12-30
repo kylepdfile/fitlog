@@ -241,24 +241,34 @@ export function WaterWidget({ n }: { n: WidgetNumbers }) {
 }
 
 // ---------- Next meal from the meal plan ----------
-export function MealWidget({ n, unit }: { n: WidgetNumbers; unit: EnergyUnit }) {
+export function MealWidget({ n, info, unit }: { n: WidgetNumbers; info: WidgetInfo; unit: EnergyUnit }) {
   const m = n.nextMeal;
   let top: string, name: string, line: string | null;
+  let pad = 12;
+  let nameLines = 1;
   if (m === null) {
     [top, name, line] = [t('widget.meals'), t('widget.noPlan'), t('widget.makePlan')];
   } else if (m === 'done') {
     [top, name, line] = [t('widget.meals'), t('widget.allEaten'), null];
   } else {
     const ideas = i18n.t('planMaker.idea', { returnObjects: true }) as Record<string, string>;
-    top = t('widget.nextMeal', { slot: t(`today.meals.${m.slot}`) });
+    // The calories sit on the top line, so a long meal name can have two lines when the widget is tall
+    // enough for them. The top line leaves out "Next" when it wouldn't fit (about 6dp a letter).
+    const scale = info.screenInfo?.fontScale || 1;
+    const spare = (info.height || 80) - 54 * scale;
+    pad = Math.max(8, Math.min(12, Math.floor(spare / 2)));
+    nameLines = spare >= 16 ? 2 : 1;
+    const o = { slot: t(`today.meals.${m.slot}`), kcal: `${fmtInt(kcalTo(m.kcal, unit), loc())} ${unit}` };
+    top = t('widget.nextMeal', o);
+    if (top.length * 6 * scale > (info.width || 174) - 2 * pad) top = t('widget.nextMealShort', o);
     name = ideas[m.idea] ?? m.idea;
-    line = `${fmtInt(kcalTo(m.kcal, unit), loc())} ${unit}`;
+    line = null;
   }
   return (
-    <Card uri={m === null ? 'fitlog://plans' : 'fitlog://'} label={name} pad={12}>
+    <Card uri={m === null ? 'fitlog://plans' : 'fitlog://'} label={name} pad={pad}>
       <Spacer />
       <Small text={top} />
-      <TextWidget text={name} maxLines={1} truncate="END" style={{ fontSize: 15, fontWeight: '700', color: C.ink }} />
+      <TextWidget text={name} maxLines={nameLines} truncate="END" style={{ fontSize: 15, fontWeight: '700', color: C.ink }} />
       {line && <Small text={line} />}
       <Spacer />
     </Card>
@@ -275,6 +285,6 @@ export function widgetFor(name: string, n: WidgetNumbers, info: WidgetInfo, unit
     case 'Water':
       return <WaterWidget n={n} />;
     default:
-      return <MealWidget n={n} unit={unit} />;
+      return <MealWidget n={n} info={info} unit={unit} />;
   }
 }
