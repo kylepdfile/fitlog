@@ -48,9 +48,10 @@ export async function addWidget(phone: Phone, name: string): Promise<Added> {
     });
     if (!asked || !shown) return 'help';
     if (!(await until(phone, 4000, async () => covered || (await isThere())))) return 'help';
-    // The pop-up is open: wait for as long as it takes, then see if the widget was added.
+    // The pop-up is open: wait for as long as it takes, then see if the widget was added. Phones add it
+    // before the pop-up closes, so a short look is enough, and after Cancel the switch goes back quickly.
     await until(phone, Infinity, () => phone.inFront());
-    return (await until(phone, 3000, isThere)) ? 'added' : 'cancelled';
+    return (await until(phone, 1000, isThere)) ? 'added' : 'cancelled';
   } catch {
     return 'help';
   } finally {

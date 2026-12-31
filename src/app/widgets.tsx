@@ -42,6 +42,7 @@ export default function WidgetsScreen() {
     if (how === 'added') toast(t('homeWidgets.added', { name: nameOf(name) }));
     if (how === 'removed') toast(t('homeWidgets.removed', { name: nameOf(name) }));
     if (how === 'help') setStuck({ name, want });
+    if (how === 'cancelled') setTimeout(() => void refresh(), 3000); // a very slow phone may still add it
   };
 
   // While the help shows, keep looking: it goes away by itself once the widget is added or removed.

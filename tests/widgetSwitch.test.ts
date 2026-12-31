@@ -72,8 +72,10 @@ test('switch on: pop-up, tap Add, it is there', async () => {
   assert.equal(p.listening(), 0, 'stops listening afterwards');
 });
 
-test('switch on, then Cancel: the switch goes back', async () => {
-  assert.equal(await addWidget(pretend({ answer: 'cancel' }).phone, 'Water'), 'cancelled');
+test('switch on, then Cancel: the switch goes back within about a second', async () => {
+  const p = pretend({ answer: 'cancel', popUp: 300, thinks: 2000 });
+  assert.equal(await addWidget(p.phone, 'Water'), 'cancelled');
+  assert.ok(p.time() <= 300 + 2000 + 1500, `took ${p.time()} ms`);
 });
 
 test('looking at the pop-up for ten minutes is fine', async () => {
@@ -86,9 +88,9 @@ test('a widget that was switched off before: waits until the phone knows it agai
   assert.deepEqual(p.log, ['on', 'ask']);
 });
 
-test('slow phones: the pop-up takes 3 seconds, or the widget is reported 2 seconds later', async () => {
+test('slow phones: the pop-up takes 3 seconds, or the widget is reported a bit later', async () => {
   assert.equal(await addWidget(pretend({ popUp: 3000 }).phone, 'Water'), 'added');
-  assert.equal(await addWidget(pretend({ late: 2000 }).phone, 'Water'), 'added');
+  assert.equal(await addWidget(pretend({ late: 800 }).phone, 'Water'), 'added');
 });
 
 test('no pop-up: explains how to add it by hand, within a few seconds', async () => {
