@@ -26,6 +26,8 @@ npx expo lint           # code checks
 - `src/sync/` – accounts and cloud sync (Supabase): sign in/out, when to sync, how data is split into records
 - `src/timers/` – rest timer + interval timer, sounds, keep-screen-on
 - `src/i18n/` – all text (`en.ts`); add a language by copying `en.ts`
+- `src/widgets/` – the Android home screen widgets, and switching them on and off from Settings
+- `modules/widget-switch/` – the small piece of Android code that switches a widget on or off
 - `src/theme/` – colours and sizes
 - `assets/` – icons, splash, timer sounds
 - `supabase/migrations/` – the cloud database setup (run in order in the Supabase SQL editor)

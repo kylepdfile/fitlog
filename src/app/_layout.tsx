@@ -44,6 +44,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="account" />
         <Stack.Screen name="reminders" />
+        <Stack.Screen name="widgets" />
         <Stack.Screen name="timer" />
         <Stack.Screen name="photo" options={{ animation: 'fade' }} />
         <Stack.Screen name="check-in" />

@@ -9,6 +9,7 @@ import { Platform, Share, View } from 'react-native';
 import { StepsSettings } from '@/components/StepsCard';
 import { AccountCard } from '@/components/AccountCard';
 import { RemindersSettings } from '@/components/ReminderControls';
+import { WidgetsSettings } from '@/components/WidgetsSettings';
 import { Button, Card, CardTitle, confirm, Divider, Field, Grow, IconButton, NumberInput, Row, Screen, Segmented, Tag, toast, Txt } from '@/components/ui';
 import { deviceLocale, LANGUAGES } from '@/i18n';
 import { dayKey } from '@/lib/util';
@@ -174,6 +175,8 @@ export default function Settings() {
       <StepsSettings />
 
       <RemindersSettings />
+
+      <WidgetsSettings />
 
       <Card>
         <CardTitle>{t('settings.training')}</CardTitle>
