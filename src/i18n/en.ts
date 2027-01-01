@@ -1404,7 +1404,7 @@ const en = {
     removeByHand: 'Remove {{name}} yourself',
     removeHow: 'Your phone didn’t take it off. On your home screen, press and hold the widget, then drag it to Remove.',
     // Xiaomi, Redmi and POCO phones. The words in quotes are the ones on the phone itself.
-    allow: 'Allow it on your phone first',
+    allow: 'Allow widgets first',
     allowWhy: 'Your phone doesn’t let MultiStride add widgets yet. You only have to do this once:',
     allowStep1: 'Tap the button below, then “Other permissions”.',
     allowStep2: 'Tap “Home screen shortcuts” and choose “Always allow”.',
