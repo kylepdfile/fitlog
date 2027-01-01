@@ -7,6 +7,7 @@ import type { AppData, Meal } from '@/store/types';
 
 export type WidgetWorkout =
   | { kind: 'active'; name: string }
+  | { kind: 'ready'; name: string; exercises: number } // opened, but "Start workout" wasn't tapped yet
   | { kind: 'done'; name: string; minutes: number }
   | { kind: 'rest'; next: { name: string; weekday: number } | null }
   | { kind: 'todo'; name: string; exercises: number; planId: string; dayId: string }
@@ -33,6 +34,7 @@ type Data = Pick<AppData, 'workouts' | 'days' | 'settings' | 'plans' | 'currentP
 const weekday = (ms: number) => (new Date(ms).getDay() + 6) % 7;
 
 function workoutToday(d: Data, now: number): WidgetWorkout {
+  if (d.active?.started === false) return { kind: 'ready', name: d.active.name, exercises: d.active.entries.length };
   if (d.active) return { kind: 'active', name: d.active.name };
   const today = dayKey(now);
   const done = d.workouts.filter(w => dayKey(w.end ?? w.start) === today);

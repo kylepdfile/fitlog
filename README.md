@@ -28,6 +28,7 @@ npx expo lint           # code checks
 - `src/i18n/` – all text (`en.ts`); add a language by copying `en.ts`
 - `src/widgets/` – the Android home screen widgets, and switching them on and off from Settings
 - `modules/widget-switch/` – the small piece of Android code that switches a widget on or off
+- `patches/` – small fixes to packages from others, put back by themselves after every `npm install`
 - `src/theme/` – colours and sizes
 - `assets/` – icons, splash, timer sounds
 - `supabase/migrations/` – the cloud database setup (run in order in the Supabase SQL editor)

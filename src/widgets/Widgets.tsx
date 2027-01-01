@@ -114,7 +114,7 @@ export function TodayWidget({ n, info, unit }: { n: WidgetNumbers; info: WidgetI
   const w = n.workout;
   const chip =
     w.kind === 'done' ? { text: t('widget.doneChip', { name: w.name }), color: C.good, bg: C.goodBg }
-    : w.kind === 'todo' ? { text: w.name, color: C.ink2, bg: C.chip }
+    : w.kind === 'todo' || w.kind === 'ready' ? { text: w.name, color: C.ink2, bg: C.chip }
     : w.kind === 'active' ? { text: t('widget.onNow'), color: C.accent, bg: C.chip }
     : w.kind === 'rest' ? { text: t('widget.rest'), color: C.ink2, bg: C.chip }
     : null;
@@ -195,8 +195,8 @@ export function WorkoutWidget({ n }: { n: WidgetNumbers }) {
       </Card>
     );
   }
-  if (w.kind === 'todo') {
-    const uri = `fitlog://start-workout?plan=${encodeURIComponent(w.planId)}&day=${encodeURIComponent(w.dayId)}`;
+  if (w.kind === 'todo' || w.kind === 'ready') {
+    const uri = w.kind === 'ready' ? 'fitlog://workout' : `fitlog://start-workout?plan=${encodeURIComponent(w.planId)}&day=${encodeURIComponent(w.dayId)}`;
     return (
       <Card uri="fitlog://workout" label={t('widget.workoutTitle')}>
         {header(t('widget.workoutTitle'))}

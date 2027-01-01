@@ -1,0 +1,2 @@
+# Patches only fit when their line endings stay the same on every computer.
+patches/*.patch text eol=lf

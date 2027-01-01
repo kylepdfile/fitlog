@@ -1,6 +1,6 @@
 // Shared building blocks: screens, cards, text, buttons, inputs, meters and pop-up messages.
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import {
   Alert,
   Animated,
@@ -15,7 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
@@ -32,6 +32,7 @@ export function Screen({
   children,
   bottomPad = 0,
   gym,
+  scroll,
 }: {
   title: string;
   right?: ReactNode;
@@ -39,6 +40,7 @@ export function Screen({
   children: ReactNode;
   bottomPad?: number;
   gym?: boolean; // show a gym photo behind the page instead of the time-of-day photo
+  scroll?: Ref<KeyboardAwareScrollViewRef>; // lets the page itself scroll, for example to a message that just appeared
 }) {
   const insets = useSafeAreaInsets();
   const resting = useTimers(s => s.rest.endAt > 0);
@@ -56,6 +58,7 @@ export function Screen({
       </View>
       {/* Scrolls the box you're typing in above the keyboard. */}
       <KeyboardAwareScrollView
+        ref={scroll}
         bottomOffset={space.xl}
         contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl + bottomPad + (resting ? 130 : 0) }]}
         keyboardShouldPersistTaps="handled"

@@ -61,9 +61,14 @@ test('Workout widget: a weekly schedule shows a rest day with the next workout',
   assert.equal(widgetNumbers(d, monday).workout.kind, 'todo');
 });
 
-test('Workout widget: a workout in progress shows Continue', () => {
+test('Workout widget: a workout in progress shows Continue, one you opened but did not start shows Start', () => {
   const d = data({ active: { name: 'Push day', start: NOW, entries: [] } as unknown as AppData['active'] });
   assert.deepEqual(widgetNumbers(d, NOW).workout, { kind: 'active', name: 'Push day' });
+  // Opened, but "Start workout" wasn't tapped yet: the app says "not started yet", so the widget must too.
+  const opened = data({ active: { name: 'Push day', start: NOW, started: false, entries: [{}, {}] } as unknown as AppData['active'] });
+  assert.deepEqual(widgetNumbers(opened, NOW).workout, { kind: 'ready', name: 'Push day', exercises: 2 });
+  const going = data({ active: { name: 'Push day', start: NOW, started: true, entries: [{}] } as unknown as AppData['active'] });
+  assert.equal(widgetNumbers(going, NOW).workout.kind, 'active');
 });
 
 test('Next meal widget: the first planned meal not eaten yet, then "all eaten"', () => {

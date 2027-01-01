@@ -1,7 +1,7 @@
 // Puts the app's widgets on the phone's home screen and takes them off again (Android).
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { getWidgetInfo, requestPinWidget } from 'react-native-android-widget';
 
 import WidgetSwitch from '../../modules/widget-switch';
@@ -11,7 +11,11 @@ import { WIDGET_NAMES, type WidgetName } from './Widgets';
 /** iPhone and web have no home screen widgets (yet). */
 export const canHaveWidgets = Platform.OS === 'android';
 
-/** Xiaomi, Redmi and POCO phones block the "Add to home screen" pop-up until you allow it in the phone's settings. */
+/**
+ * Xiaomi, Redmi and POCO phones have no "Add to home screen" pop-up. They ask for permission once, for 5 seconds,
+ * and no answer counts as no. After a no they block every next try without a word, until you allow it in the
+ * phone's settings. Once it's allowed, widgets are added straight away.
+ */
 export const isXiaomi = Platform.OS === 'android' && /xiaomi|redmi|poco/i.test(`${Platform.constants.Manufacturer} ${Platform.constants.Brand}`);
 
 const phone: Phone = {
@@ -22,12 +26,11 @@ const phone: Phone = {
   ask: name => requestPinWidget({ widgetName: name }),
   count: async name => (await getWidgetInfo(name)).length,
   inFront: () => AppState.currentState === 'active',
-  onCovered: fn => {
-    const sub = AppState.addEventListener('change', state => {
-      if (state !== 'active') fn();
-    });
+  onFront: fn => {
+    const sub = AppState.addEventListener('change', state => fn(state === 'active'));
     return () => sub.remove();
   },
+  now: () => Date.now(),
   wait: ms => new Promise(done => setTimeout(done, ms)),
 };
 
@@ -36,6 +39,22 @@ export const addToHomeScreen = (name: WidgetName) => addWidget(phone, name);
 
 /** Takes a widget off the home screen. False if the phone didn't do it. */
 export const takeOffHomeScreen = (name: WidgetName) => removeWidget(phone, name);
+
+/** Opens the page in the phone's settings where you allow the app to add widgets, and waits until you're back. */
+export async function allowInSettings() {
+  const back = new Promise<void>(done => {
+    let away = false;
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') away = true;
+      else if (away) {
+        sub.remove();
+        done();
+      }
+    });
+  });
+  if (!(await WidgetSwitch?.openPermissions().catch(() => false))) await Linking.openSettings();
+  await back;
+}
 
 export type OnHome = Record<WidgetName, boolean>;
 
